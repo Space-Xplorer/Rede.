@@ -1,0 +1,49 @@
+# ── IDE and agent context (local dev only) ────────────────────────────────────
+.agents/
+
+# ── Environment ───────────────────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+.coverage
+
+# ── Database (real data lives here — never commit) ────────────────────────────
+data/*.db
+data/*.db-shm
+data/*.db-wal
+
+# ── Node / frontend ───────────────────────────────────────────────────────────
+web/node_modules/
+web/dist/
+web/.vite/
+*.tsbuildinfo
+
+# ── Archives ──────────────────────────────────────────────────────────────────
+rede-source-*.zip
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Misc ──────────────────────────────────────────────────────────────────────
+*.log
+.projects/
+.outputs/
+.logs/
+.cache/
+.backup/

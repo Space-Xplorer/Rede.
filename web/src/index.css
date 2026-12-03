@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/* ── Design tokens ────────────────────────────────────────────────────────────
+   These mirror the prototype's visual language and extend it with Tailwind.
+   Colours are defined here as CSS custom properties so they can be used in
+   both Tailwind utilities (via @theme) and plain CSS.
+─────────────────────────────────────────────────────────────────────────────*/
+@theme {
+  --color-bg: #f3efe6;
+  --color-paper: #fbf8f3;
+  --color-ink: #1e1a16;
+  --color-muted: #5c564e;
+  --color-line: #e3dacd;
+  --color-green: #1d4a38;
+  --color-green-soft: #e7f1eb;
+  --color-amber: #8a5a12;
+  --color-amber-soft: #f6ecd9;
+  --color-gray-soft: #eeeae4;
+
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────────────*/
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Focus ring ───────────────────────────────────────────────────────────────*/
+:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ── Scrollbar (subtle, matches the cream palette) ───────────────────────────*/
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-bg);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: 999px;
+}
