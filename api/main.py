@@ -1,5 +1,5 @@
 """
-Rede API — application factory.
+Rede. API — application factory.
 
 Startup order:
   1. Create tables (dev convenience; Alembic handles migrations in production)
@@ -37,9 +37,9 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="Rede",
+        title="Rede.",
         description=(
-            "Personal career workspace API. "
+            "Personal career workspace API for Rede. "
             "All routes are also exposed as MCP tools for AI agent access."
         ),
         version="0.1.0",

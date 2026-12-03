@@ -22,7 +22,7 @@ export default function Layout() {
         <header className="flex justify-between items-end gap-4 pb-4 border-b border-[var(--color-line)]">
           <NavLink to="/today" className="no-underline text-[var(--color-ink)]">
             <span className="font-serif text-[2rem] leading-none tracking-tight block">
-              Rede
+              Rede.
             </span>
             <span className="text-[var(--color-muted)] text-sm">
               Personal career workspace
