@@ -1,0 +1,14 @@
+# Missing required 'name' field — should raise ProfileValidationError
+education:
+  degree: "B.Tech Computer Science"
+  institution: "Test University"
+  graduation_month: 5
+  graduation_year: 2027
+
+target:
+  role_types: ["SWE"]
+  level: "fresher"
+
+skills:
+  - name: "Python"
+    evidence: "project"

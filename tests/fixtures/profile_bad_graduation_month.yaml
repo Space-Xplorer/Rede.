@@ -1,0 +1,15 @@
+# graduation_month out of range — should raise ProfileValidationError
+name: "Test User"
+education:
+  degree: "B.Tech Computer Science"
+  institution: "Test University"
+  graduation_month: 13   # invalid — must be 1-12
+  graduation_year: 2027
+
+target:
+  role_types: ["SWE"]
+  level: "fresher"
+
+skills:
+  - name: "Python"
+    evidence: "project"

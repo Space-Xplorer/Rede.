@@ -1,0 +1,193 @@
+# ─── Rede profile ─────────────────────────────────────────────────────────────
+# Copy this file to profile.yaml and fill in your real details.
+# profile.yaml is gitignored. This example is committed.
+#
+# Every field the scorer and LLM explanation layer read lives here.
+# Edit this file directly. The app validates it on load.
+# A schema error will abort the pipeline run with a clear message.
+#
+# Evidence levels (use these exact strings in skills[].evidence):
+#   "production"   — shipped, used by real people, in a production system
+#   "project"      — built in a personal, hackathon, or research project
+#   "coursework"   — covered in a course or assignment, not built independently
+#   "none"         — aware of it but no hands-on work
+# ──────────────────────────────────────────────────────────────────────────────
+
+# ── Identity ──────────────────────────────────────────────────────────────────
+name: "Your Name"
+email: "you@example.com"           # optional, used in export only
+
+# ── Education ─────────────────────────────────────────────────────────────────
+education:
+  degree: "B.Tech Computer Science (AI and ML)"
+  institution: "Your Institution"
+  graduation_month: 5              # expected graduation month (1–12)
+  graduation_year: 2027            # expected graduation year
+  cgpa: 8.35                       # out of 10; set null if not applicable
+  cgpa_scale: 10
+
+# ── Target roles ─────────────────────────────────────────────────────────────
+# The scorer uses these to judge career direction fit.
+target:
+  role_types:                      # list of role families you are open to
+    - "SWE"                        # software engineering
+    - "AI"                         # ML / AI / data
+  level: "fresher"                 # fresher | intern | junior | mid | senior
+  locations:                       # preferred locations (city or remote)
+    - "Dublin"
+    - "Ireland"
+    - "Remote"
+  domains:                         # domains you are interested in (empty = no preference)
+    - "agentic systems"
+    - "backend"
+    - "developer tools"
+  domains_excluded:                # domains to score down (not hard filter)
+    - "embedded systems"
+    - "firmware"
+  open_to_relocation: true
+  seeking_summer_internship: true
+  seeking_graduate_role: true      # post-graduation full-time roles
+
+# ── Skills ────────────────────────────────────────────────────────────────────
+# The scorer compares this list against job requirements.
+# Be honest about evidence — the LLM explanation quotes these.
+skills:
+  - name: "Python"
+    evidence: "project"            # RAG demo, ML coursework, Rede, Orbimesh
+  - name: "JavaScript"
+    evidence: "project"            # Erimuga frontend, portfolio site
+  - name: "Java"
+    evidence: "coursework"         # data structures coursework only
+  - name: "C++"
+    evidence: "project"            # debugging competition, coursework
+  - name: "FastAPI"
+    evidence: "project"            # Orbimesh, Niyati, Daksha, Rede
+  - name: "React"
+    evidence: "project"            # Erimuga, Vivlit, portfolio
+  - name: "Node.js"
+    evidence: "project"            # LYNK backend, Erimuga
+  - name: "MongoDB"
+    evidence: "project"            # Erimuga
+  - name: "SQL"
+    evidence: "coursework"         # one database course project
+  - name: "PyTorch"
+    evidence: "project"            # DRDO model training
+  - name: "TensorFlow"
+    evidence: "project"            # Solar Switch, SDME wildfire paper
+  - name: "scikit-learn"
+    evidence: "project"            # Sunspot-Quant, ML coursework
+  - name: "LangChain"
+    evidence: "project"            # Orbimesh, JanSamadhan
+  - name: "LangGraph"
+    evidence: "project"            # Orbimesh, Daksha, Niyati, EY Techathon
+  - name: "Docker"
+    evidence: "coursework"         # DevOps course; not shipped independently
+  - name: "Kubernetes"
+    evidence: "coursework"         # DevOps course only
+  - name: "Git"
+    evidence: "project"
+  - name: "REST APIs"
+    evidence: "project"
+  - name: "Machine learning"
+    evidence: "project"            # coursework + DRDO + Sunspot-Quant
+  - name: "Deep learning"
+    evidence: "project"            # DRDO, SDME, Solar Switch
+  - name: "Computer vision"
+    evidence: "project"            # DRDO, Sunspot-Quant
+  - name: "NLP"
+    evidence: "coursework"         # coursework and JanSamadhan
+  - name: "LLM APIs"
+    evidence: "project"            # all major providers except Azure AI
+  - name: "MCP"
+    evidence: "project"            # Orbimesh, Rede
+  - name: "Neo4j"
+    evidence: "project"            # Niyati
+
+# ── Projects ─────────────────────────────────────────────────────────────────
+# Used by the LLM explanation layer to cite concrete evidence.
+projects:
+  - name: "Rede (Opportunity Radar)"
+    description: "Personal career workspace: agentic job discovery, deterministic scoring, task management. FastAPI, React, SQLite, Groq."
+    tech: ["Python", "FastAPI", "React", "SQLite", "LangGraph", "Groq"]
+    status: "active"
+
+  - name: "Orbimesh"
+    description: "Local multi-agent workspace for business logic automation. Self-spawning LangGraph agent harness with MCP and Composio. Built as AI Engineering Intern."
+    tech: ["Python", "FastAPI", "LangGraph", "Electron", "MCP", "Composio"]
+    status: "completed"
+
+  - name: "Daksha"
+    description: "Multi-agent explainable underwriting platform. 4th place ISOI Hackathon 2026. Responsible for agentic system design and demo."
+    tech: ["LangGraph", "Python", "EBM (Explainable Boosting Machines)"]
+    status: "completed"
+
+  - name: "JanSamadhan"
+    description: "Civic grievance platform for Delhi Government. National finalist India Innovates 2026. Lead developer and presenter at Bharat Mandapam."
+    tech: ["Python", "FastAPI", "LangChain"]
+    status: "completed"
+
+  - name: "Niyati"
+    description: "Forensic multi-agent GST reconciliation engine. Lead developer, HackWithAI 2026."
+    tech: ["Python", "FastAPI", "LangGraph", "Neo4j", "Interpret-ML"]
+    status: "completed"
+
+  - name: "Sunspot-Quant"
+    description: "Solo classical CV pipeline for solar activity quantification. 91 SDO/HMI images, Dice 0.83, Pearson 0.81, under 80ms/frame on CPU. 19 passing tests."
+    tech: ["Python", "scikit-learn", "OpenCV", "Streamlit"]
+    status: "completed"
+
+  - name: "Erimuga"
+    description: "E-commerce site for a handloom business client. Frontend, deployment, admin panel, 2026 redesign."
+    tech: ["React", "Node.js", "MongoDB", "Razorpay"]
+    status: "completed"
+
+  - name: "DRDO DIA-CoE (research)"
+    description: "Individual contributor on DRDO-sanctioned image enhancement and object detection for UAV imagery in adverse weather. CNN baseline and lightweight transformer variant. High-level description only — defence project."
+    tech: ["PyTorch", "Python", "computer vision"]
+    status: "ongoing"
+
+# ── Work experience ───────────────────────────────────────────────────────────
+experience:
+  - title: "Computer Vision and Deep Learning Intern"
+    company: "Tekodyne"
+    type: "internship"             # internship | part-time | full-time | research
+    start: "2026-12"
+    end: null                      # null = ongoing
+    description: "On-site CV and deep learning internship."
+
+  - title: "AI Engineering Intern"
+    company: "Orbimesh"
+    type: "internship"
+    start: "2025-08"
+    end: null                      # end date still open
+    description: "One of two engineers working directly with CEO. Built multi-agent LangGraph harness with MCP and Composio integrations."
+
+  - title: "Backend Engineering Intern"
+    company: "LYNK"
+    type: "internship"
+    start: "2025-05"
+    end: "2025-09"
+    description: "Built backend logic."
+
+# ── Scoring preferences ───────────────────────────────────────────────────────
+# These affect how the base scorer weighs your profile against a JD.
+scoring:
+  # How many years of full-time experience does the scorer count?
+  # For a fresher with internships: 0. The scorer uses this for experience band.
+  full_time_years: 0
+
+  # Internship months total (approximate). Used for internship band scoring.
+  internship_months: 8             # Orbimesh ~8 months + LYNK ~4 months (rough)
+
+  # Skills you want prioritised in matching (not exclusive, just weighted up)
+  priority_skills:
+    - "Python"
+    - "LangGraph"
+    - "FastAPI"
+    - "agentic systems"
+    - "computer vision"
+
+  # Role families to score higher in career direction (matches target.role_types)
+  preferred_families:
+    - "SWE"
+    - "AI"

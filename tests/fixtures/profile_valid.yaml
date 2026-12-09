@@ -1,0 +1,50 @@
+name: "Test User"
+education:
+  degree: "B.Tech Computer Science"
+  institution: "Test University"
+  graduation_month: 5
+  graduation_year: 2027
+  cgpa: 8.5
+  cgpa_scale: 10
+
+target:
+  role_types: ["SWE", "AI"]
+  level: "fresher"
+  locations: ["Dublin", "Remote"]
+  domains: ["backend", "agentic systems"]
+  domains_excluded: ["embedded systems"]
+  open_to_relocation: true
+  seeking_summer_internship: true
+  seeking_graduate_role: true
+
+skills:
+  - name: "Python"
+    evidence: "project"
+  - name: "FastAPI"
+    evidence: "project"
+  - name: "SQL"
+    evidence: "coursework"
+  - name: "LangGraph"
+    evidence: "project"
+  - name: "Java"
+    evidence: "coursework"
+
+projects:
+  - name: "Demo Project"
+    description: "A test project."
+    tech: ["Python", "FastAPI"]
+    status: "completed"
+
+experience:
+  - title: "Software Intern"
+    company: "Test Co"
+    type: "internship"
+    start: "2025-06"
+    end: "2025-09"
+    description: "Built things."
+
+scoring:
+  full_time_years: 0
+  internship_months: 3
+  priority_skills: ["Python", "LangGraph"]
+  preferred_families: ["SWE", "AI"]

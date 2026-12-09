@@ -1,0 +1,15 @@
+# Invalid evidence level — should raise ProfileValidationError naming the field
+name: "Test User"
+education:
+  degree: "B.Tech Computer Science"
+  institution: "Test University"
+  graduation_month: 5
+  graduation_year: 2027
+
+target:
+  role_types: ["SWE"]
+  level: "fresher"
+
+skills:
+  - name: "Python"
+    evidence: "expert"   # invalid — must be production|project|coursework|none
