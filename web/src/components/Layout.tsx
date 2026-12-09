@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 
 const NAV = [
@@ -15,6 +15,7 @@ const NAV = [
 ] as const;
 
 export default function Layout() {
+  const location = useLocation();
   return (
     <div className="min-h-screen bg-[var(--color-bg)]">
       <div className="max-w-[1080px] mx-auto px-5 pb-16 pt-5">

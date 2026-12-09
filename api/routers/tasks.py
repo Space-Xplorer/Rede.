@@ -20,6 +20,15 @@ async def list_tasks(
     )
 
 
+@router.get("/completed", response_model=list[TaskResponse], summary="Completed task history")
+async def list_completed(
+    days: int = Query(30, ge=1, le=365),
+    db: AsyncSession = Depends(get_db),
+):
+    """Returns recently completed tasks for the profile history view."""
+    return await task_service.list_completed(db, days=days)
+
+
 @router.get("/{task_id}", response_model=TaskResponse, summary="Get a task")
 async def get_task(task_id: int, db: AsyncSession = Depends(get_db)):
     task = await task_service.get_task(db, task_id)

@@ -106,6 +106,8 @@ export interface Task {
   category: string;
   column: string;
   today: boolean;
+  scheduled_for: string | null;
+  completed_at: string | null;
   job_id: number | null;
   goal_id: string | null;
   is_demo: boolean;
@@ -118,6 +120,7 @@ export interface TaskCreate {
   category?: string;
   column?: string;
   today?: boolean;
+  scheduled_for?: string;
   job_id?: number;
   goal_id?: string;
 }
@@ -127,6 +130,7 @@ export interface TaskUpdate {
   category?: string;
   column?: string;
   today?: boolean;
+  scheduled_for?: string;
   job_id?: number;
   goal_id?: string;
 }
@@ -170,6 +174,8 @@ export const tasksApi = {
     today_only?: boolean;
     include_demo?: boolean;
   }) => apiClient.get<Task[]>("/tasks", { params }).then((r) => r.data),
+  listCompleted: (days = 30) =>
+    apiClient.get<Task[]>("/tasks/completed", { params: { days } }).then((r) => r.data),
   get: (id: number) => apiClient.get<Task>(`/tasks/${id}`).then((r) => r.data),
   create: (data: TaskCreate) =>
     apiClient.post<Task>("/tasks", data).then((r) => r.data),

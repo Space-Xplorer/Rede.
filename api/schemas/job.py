@@ -1,7 +1,7 @@
 """Pydantic schemas for Job endpoints."""
 from datetime import datetime
 
-from pydantic import BaseModel, Field, HttpUrl, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from api.models.job import EligibilityState, JobFamily, JobLevel
 

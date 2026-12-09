@@ -47,6 +47,11 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = [
+    "B008",   # FastAPI Depends() in function defaults is intentional — it's the framework pattern
+    "UP042",  # StrEnum migration is unsafe with SQLAlchemy enums; keep str+Enum for now
+    "E501",   # Line length — handled case by case, not enforced globally
+]
 
 [tool.mypy]
 python_version = "3.11"

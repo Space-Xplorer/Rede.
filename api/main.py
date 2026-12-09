@@ -69,7 +69,7 @@ def create_app() -> FastAPI:
             from fastapi_mcp import FastApiMCP  # type: ignore
 
             mcp = FastApiMCP(app)
-            mcp.mount()
+            mcp.mount_http()  # exposes all API routes as MCP tools at /mcp
             logger.info("MCP server mounted at /mcp")
         except ImportError:
             logger.warning("fastapi-mcp not installed; MCP endpoint not available.")
