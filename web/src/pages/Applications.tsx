@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { applicationsApi, jobsApi, type ApplicationUpdate } from "@/lib/api";
-import { EmptyState, PageHeader, Pill, ScoreBadge } from "@/components/ui";
+import { EmptyState, PageHeader, Pill, ScoreBadge, SelectMenu } from "@/components/ui";
 
 const STAGES = [
   { key: "saved", label: "Saved" },
@@ -14,6 +14,17 @@ const STAGES = [
   { key: "offer", label: "Offer" },
   { key: "rejected", label: "Rejected" },
 ] as const;
+
+const STAGE_OPTIONS = STAGES.map((s) => ({ value: s.key, label: s.label }));
+
+function formatShortDate(iso: string, today: string): string {
+  if (iso === today) return "Today";
+  const parts = iso.split("-");
+  if (parts.length !== 3) return iso;
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", { day: "numeric", month: "short" });
+}
 
 function todayISO(): string {
   const d = new Date();
@@ -118,34 +129,32 @@ export default function ApplicationsPage() {
                           </p>
                         )}
 
-                        <div className="mt-2.5 flex items-center justify-between gap-2 pt-2 border-t border-[var(--color-line)]/60">
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--color-line)]/60">
                           {app.follow_up_date ? (
-                            <Pill tone={isDue ? "amber" : "neutral"} mono>
-                              {app.follow_up_date === today ? "Today" : app.follow_up_date}
-                            </Pill>
+                            <span title={app.follow_up_date}>
+                              <Pill tone={isDue ? "amber" : "neutral"} mono>
+                                {formatShortDate(app.follow_up_date, today)}
+                              </Pill>
+                            </span>
                           ) : (
                             <span className="text-[11px] text-[var(--color-muted)]">
                               No date
                             </span>
                           )}
 
-                          <select
-                            aria-label={`Move ${job?.company ?? "application"} stage`}
-                            className="bg-transparent text-xs font-mono text-[var(--color-muted)] hover:text-[var(--color-ink)] cursor-pointer focus:outline-none"
+                          <SelectMenu
+                            ariaLabel={`Move ${job?.company ?? "application"} stage`}
+                            size="sm"
+                            tone="soft"
                             value={app.status}
-                            onChange={(e) =>
+                            options={STAGE_OPTIONS}
+                            onChange={(status) =>
                               updateApp.mutate({
                                 id: app.id,
-                                data: { status: e.target.value },
+                                data: { status },
                               })
                             }
-                          >
-                            {STAGES.map((s) => (
-                              <option key={s.key} value={s.key}>
-                                {s.label}
-                              </option>
-                            ))}
-                          </select>
+                          />
                         </div>
                       </motion.li>
                     );

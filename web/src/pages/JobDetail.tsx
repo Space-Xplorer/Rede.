@@ -20,6 +20,7 @@ import {
   EvidencePill,
   ScoreBadge,
   SectionCard,
+  SelectMenu,
   StarRating,
 } from "@/components/ui";
 
@@ -372,17 +373,16 @@ function PipelineControls({
         <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1">
           Stage
         </label>
-        <select
-          className="w-full bg-[var(--color-paper)] border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm"
+        <SelectMenu
+          ariaLabel="Application stage"
+          className="w-full"
           value={application.status}
-          onChange={(e) => onUpdate({ status: e.target.value })}
-        >
-          {STAGES.map((s) => (
-            <option key={s} value={s}>
-              {s.charAt(0).toUpperCase() + s.slice(1)}
-            </option>
-          ))}
-        </select>
+          options={STAGES.map((s) => ({
+            value: s,
+            label: s.charAt(0).toUpperCase() + s.slice(1),
+          }))}
+          onChange={(status) => onUpdate({ status })}
+        />
       </div>
 
       <div>

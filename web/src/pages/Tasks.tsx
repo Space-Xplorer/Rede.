@@ -25,7 +25,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Trash2 } from "lucide-react";
 import { tasksApi, type Task, type TaskCreate } from "@/lib/api";
-import { Button, Card, PageHeader, Pill } from "@/components/ui";
+import { Button, Card, PageHeader, Pill, SelectMenu } from "@/components/ui";
 
 const COLUMNS = [
   { key: "todo", label: "To do" },
@@ -183,20 +183,13 @@ export default function TasksPage() {
             }}
           />
 
-          <select
-            aria-label="Task category"
-            className="bg-[var(--color-gray-soft)] rounded-lg px-3 py-2 text-xs font-medium text-[var(--color-ink)] cursor-pointer"
+          <SelectMenu
+            ariaLabel="Task category"
+            tone="soft"
             value={newCategory}
-            onChange={(e) =>
-              setNewCategory(e.target.value as (typeof CATEGORIES)[number])
-            }
-          >
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+            options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+            onChange={(c) => setNewCategory(c as (typeof CATEGORIES)[number])}
+          />
 
           <input
             type="date"

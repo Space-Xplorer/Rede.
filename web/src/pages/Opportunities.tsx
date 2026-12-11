@@ -12,6 +12,7 @@ import {
   EmptyState,
   JobCard,
   PageHeader,
+  SelectMenu,
 } from "@/components/ui";
 
 const EMPTY_FORM: JobCreate = {
@@ -214,29 +215,33 @@ export default function OpportunitiesPage() {
                     <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1">
                       Family
                     </label>
-                    <select
-                      className="w-full bg-[var(--color-paper)] border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm"
+                    <SelectMenu
+                      ariaLabel="Job family"
+                      className="w-full"
                       value={form.family ?? "SWE"}
-                      onChange={(e) => setForm((f) => ({ ...f, family: e.target.value }))}
-                    >
-                      <option value="SWE">SWE</option>
-                      <option value="AI">AI</option>
-                      <option value="Other">Other</option>
-                    </select>
+                      options={[
+                        { value: "SWE", label: "SWE" },
+                        { value: "AI", label: "AI" },
+                        { value: "Other", label: "Other" },
+                      ]}
+                      onChange={(family) => setForm((f) => ({ ...f, family }))}
+                    />
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1">
                       Level
                     </label>
-                    <select
-                      className="w-full bg-[var(--color-paper)] border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm"
+                    <SelectMenu
+                      ariaLabel="Job level"
+                      className="w-full"
                       value={form.level ?? "intern"}
-                      onChange={(e) => setForm((f) => ({ ...f, level: e.target.value }))}
-                    >
-                      <option value="intern">intern</option>
-                      <option value="senior">senior</option>
-                      <option value="unknown">unknown</option>
-                    </select>
+                      options={[
+                        { value: "intern", label: "intern" },
+                        { value: "senior", label: "senior" },
+                        { value: "unknown", label: "unknown" },
+                      ]}
+                      onChange={(level) => setForm((f) => ({ ...f, level }))}
+                    />
                   </div>
                   <Field
                     label="Source URL"
@@ -309,40 +314,46 @@ export default function OpportunitiesPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <select
-            aria-label="Filter by family"
+          <SelectMenu
+            ariaLabel="Filter by family"
+            size="sm"
+            tone="soft"
             value={familyFilter}
-            onChange={(e) => setFamilyFilter(e.target.value)}
-            className="rounded-full bg-[var(--color-gray-soft)] px-3 py-1 text-xs font-medium text-[var(--color-ink)] border border-transparent cursor-pointer"
-          >
-            <option value="all">Family: All</option>
-            <option value="SWE">SWE</option>
-            <option value="AI">AI</option>
-            <option value="Other">Other</option>
-          </select>
+            options={[
+              { value: "all", label: "Family: All" },
+              { value: "SWE", label: "Family: SWE" },
+              { value: "AI", label: "Family: AI" },
+              { value: "Other", label: "Family: Other" },
+            ]}
+            onChange={setFamilyFilter}
+          />
 
-          <select
-            aria-label="Filter by eligibility"
+          <SelectMenu
+            ariaLabel="Filter by eligibility"
+            size="sm"
+            tone="soft"
             value={eligFilter}
-            onChange={(e) => setEligFilter(e.target.value)}
-            className="rounded-full bg-[var(--color-gray-soft)] px-3 py-1 text-xs font-medium text-[var(--color-ink)] border border-transparent cursor-pointer"
-          >
-            <option value="all">Eligibility: All</option>
-            <option value="clear">clear</option>
-            <option value="needs-checking">needs-checking</option>
-            <option value="mismatch">mismatch</option>
-          </select>
+            options={[
+              { value: "all", label: "Eligibility: All" },
+              { value: "clear", label: "clear" },
+              { value: "needs-checking", label: "needs-checking" },
+              { value: "mismatch", label: "mismatch" },
+            ]}
+            onChange={setEligFilter}
+          />
 
-          <select
-            aria-label="Sort listings"
+          <SelectMenu
+            ariaLabel="Sort listings"
+            size="sm"
+            tone="soft"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as "score" | "deadline" | "recent")}
-            className="rounded-full bg-[var(--color-gray-soft)] px-3 py-1 text-xs font-medium text-[var(--color-ink)] border border-transparent cursor-pointer"
-          >
-            <option value="score">Sort: Score ↓</option>
-            <option value="deadline">Sort: Deadline</option>
-            <option value="recent">Sort: Recent</option>
-          </select>
+            options={[
+              { value: "score", label: "Sort: Score ↓" },
+              { value: "deadline", label: "Sort: Deadline" },
+              { value: "recent", label: "Sort: Recent" },
+            ]}
+            onChange={(v) => setSortBy(v as "score" | "deadline" | "recent")}
+          />
         </div>
       </Card>
 

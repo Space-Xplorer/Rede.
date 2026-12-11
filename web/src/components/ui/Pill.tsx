@@ -23,7 +23,7 @@ export function Pill({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs leading-5 ${
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs leading-5 whitespace-nowrap shrink-0 ${
         mono ? "font-mono text-[11px]" : "font-medium"
       } ${TONE_CLASSES[tone]} ${className}`}
     >

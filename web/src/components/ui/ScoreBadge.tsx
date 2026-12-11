@@ -31,8 +31,15 @@ export function ScoreBadge({
   }, [score]);
 
   if (score == null) {
+    if (size === "sm") {
+      return (
+        <span className="inline-flex items-center justify-center rounded-full bg-[var(--color-gray-soft)] text-[var(--color-muted)] font-mono text-[11px] px-2 py-0.5 whitespace-nowrap shrink-0">
+          Unscored
+        </span>
+      );
+    }
     return (
-      <span className="inline-flex items-center justify-center rounded-lg bg-[var(--color-gray-soft)] text-[var(--color-muted)] font-mono text-[11px] px-2.5 py-1.5 shrink-0">
+      <span className="inline-flex items-center justify-center rounded-lg bg-[var(--color-gray-soft)] text-[var(--color-muted)] font-mono text-[11px] px-2.5 py-1.5 whitespace-nowrap shrink-0">
         Unscored
       </span>
     );
