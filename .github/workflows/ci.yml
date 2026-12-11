@@ -12,7 +12,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        run: |
+          git clone --no-checkout "https://github.com/${{ github.repository }}.git" .
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch origin "refs/pull/${{ github.event.pull_request.number }}/merge" || git fetch origin "${{ github.sha }}"
+            git checkout FETCH_HEAD
+          else
+            git checkout "${{ github.sha }}"
+          fi
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -42,7 +50,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        run: |
+          git clone --no-checkout "https://github.com/${{ github.repository }}.git" .
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch origin "refs/pull/${{ github.event.pull_request.number }}/merge" || git fetch origin "${{ github.sha }}"
+            git checkout FETCH_HEAD
+          else
+            git checkout "${{ github.sha }}"
+          fi
 
       - name: Set up Node
         uses: actions/setup-node@v4
