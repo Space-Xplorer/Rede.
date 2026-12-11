@@ -1,35 +1,48 @@
 /**
  * Today — home screen.
- *
- * Tasks section uses today_only=true which the API resolves against
- * the current date and scheduled_for. Tasks pinned to a past date
- * do NOT appear here — they go to the Backlog section below.
+ * Tasks use today_only=true; past-dated Today tasks appear in Overdue / Backlog.
  */
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import { Check, Sparkles } from "lucide-react";
 import { tasksApi, applicationsApi, jobsApi } from "@/lib/api";
+import {
+  Button,
+  EmptyState,
+  JobCard,
+  PageHeader,
+  Pill,
+  SectionCard,
+} from "@/components/ui";
 
-// ISO date for today in the user's local timezone
 function todayISO(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-const SPRING = { type: "spring", stiffness: 400, damping: 28 };
+function formattedDateHeading(): string {
+  return new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).toUpperCase();
+}
+
+const SPRING = { type: "spring" as const, stiffness: 420, damping: 30 };
 
 export default function TodayPage() {
   const qc = useQueryClient();
   const today = todayISO();
+  const [backlogOpen, setBacklogOpen] = useState(true);
 
-  // Tasks for today (scheduled_for == today, not done)
   const { data: todayTasks = [] } = useQuery({
     queryKey: ["tasks", "today"],
     queryFn: () => tasksApi.list({ today_only: true }),
     staleTime: 0,
   });
 
-  // All open tasks — used to compute backlog (today=true, scheduled_for < today, not done)
   const { data: allTasks = [] } = useQuery({
     queryKey: ["tasks"],
     queryFn: () => tasksApi.list(),
@@ -63,7 +76,6 @@ export default function TodayPage() {
     },
   });
 
-  // Reschedule a backlog task to today
   const rescheduleToday = useMutation({
     mutationFn: (id: number) => tasksApi.update(id, { scheduled_for: today }),
     onSuccess: () => {
@@ -85,163 +97,233 @@ export default function TodayPage() {
 
   return (
     <div>
-      <header className="mb-5">
-        <p className="text-xs text-[var(--color-muted)] uppercase tracking-widest mb-1">Home</p>
-        <h1 className="font-serif text-[2.15rem] leading-tight tracking-tight">Today</h1>
-        <p className="text-xs text-[var(--color-muted)] mt-1">{today}</p>
-      </header>
+      <PageHeader
+        eyebrow={formattedDateHeading()}
+        title="Good morning."
+        subtitle={`Calm focus for ${today}: ${todayTasks.length} scheduled task${todayTasks.length === 1 ? "" : "s"}, ${followUps.length} follow-up${followUps.length === 1 ? "" : "s"}, ${topJobs.length} top match${topJobs.length === 1 ? "" : "es"}.`}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled
+            title="On-demand day-planning assistant (V1+)"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[var(--color-green)]" />
+            Plan my day (V1+)
+          </Button>
+        }
+      />
 
-      {/* Today's tasks */}
-      <Section title="Tasks" linkTo="/tasks" linkLabel="Board">
-        {todayTasks.length === 0 ? (
-          <p className="text-sm text-[var(--color-muted)]">
-            Nothing on today's list.{" "}
-            <Link to="/tasks" className="text-[var(--color-green)]">Add on the board.</Link>
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {todayTasks.map((t) => (
-              <motion.li
-                key={t.id}
-                layout
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={SPRING}
-                className="bg-white border border-[var(--color-line)] rounded-xl p-3 flex justify-between items-start gap-3"
-              >
-                <div>
-                  <p className="text-sm font-medium">{t.title}</p>
-                  <p className="text-xs text-[var(--color-muted)]">{t.category} · {t.column}</p>
-                </div>
-                <motion.button
-                  whileTap={{ scale: 0.9 }}
-                  onClick={() => moveTask.mutate({ id: t.id, column: "done" })}
-                  className="text-xs border border-[var(--color-line)] rounded-full px-3 py-1 shrink-0 hover:border-[var(--color-green)] hover:text-[var(--color-green)] transition-colors"
-                >
-                  Done ✓
-                </motion.button>
-              </motion.li>
-            ))}
-          </ul>
-        )}
-      </Section>
-
-      {/* Backlog — tasks that were Today on a previous day and weren't completed */}
-      {backlogTasks.length > 0 && (
-        <Section title={`Backlog (${backlogTasks.length})`} linkTo="/tasks" linkLabel="Board">
-          <p className="text-xs text-[var(--color-muted)] mb-2">
-            These were on Today on a previous day and are still open. Move them to today or leave them on the board.
-          </p>
-          <ul className="space-y-2">
-            {backlogTasks.map((t) => (
-              <li
-                key={t.id}
-                className="bg-white border border-[var(--color-line)] rounded-xl p-3 flex justify-between items-start gap-3"
-              >
-                <div>
-                  <p className="text-sm font-medium">{t.title}</p>
-                  <p className="text-xs text-[var(--color-muted)]">
-                    {t.category} · was scheduled {t.scheduled_for}
-                  </p>
-                </div>
-                <motion.button
-                  whileTap={{ scale: 0.9 }}
-                  onClick={() => rescheduleToday.mutate(t.id)}
-                  className="text-xs border border-[var(--color-line)] rounded-full px-3 py-1 shrink-0 hover:border-[var(--color-green)] transition-colors"
-                >
-                  Move to today
-                </motion.button>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      {/* Follow-ups */}
-      <Section title="Follow-ups" linkTo="/applications" linkLabel="Pipeline">
-        {followUps.length === 0 ? (
-          <p className="text-sm text-[var(--color-muted)]">No follow-up dates set.</p>
-        ) : (
-          <ul className="space-y-2">
-            {followUps.map((a) => {
-              const job = jobMap[a.job_id];
-              return (
-                <li key={a.id}>
+      <div className="grid grid-cols-1 lg:grid-cols-[1.65fr_1fr] gap-5 items-start">
+        {/* Main Column */}
+        <div className="space-y-5">
+          <SectionCard
+            eyebrow="Focus"
+            title="Today's focus"
+            linkTo="/tasks"
+            linkLabel="Board"
+          >
+            {todayTasks.length === 0 ? (
+              <EmptyState
+                title="Nothing on today's list"
+                description="Pin a task to Today on your Kanban board when you're ready."
+                action={
                   <Link
-                    to={`/opportunities/${a.job_id}`}
-                    className="block bg-white border border-[var(--color-line)] rounded-xl p-3 no-underline text-[var(--color-ink)] hover:border-[#cfc3b2] transition-colors"
+                    to="/tasks"
+                    className="text-xs font-medium text-[var(--color-green)] no-underline hover:underline"
                   >
-                    <p className="text-sm font-medium">{job?.company ?? `Job #${a.job_id}`}</p>
-                    <p className="text-xs text-[var(--color-muted)]">
-                      {a.follow_up_date} · {a.status}
-                    </p>
-                    {a.note && <p className="text-xs mt-1">{a.note}</p>}
+                    Open Tasks board →
                   </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Section>
+                }
+              />
+            ) : (
+              <ul className="divide-y divide-[var(--color-line)]/70">
+                <AnimatePresence initial={false}>
+                  {todayTasks.map((t) => (
+                    <motion.li
+                      key={t.id}
+                      layout
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={SPRING}
+                      className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.88 }}
+                          onClick={() => moveTask.mutate({ id: t.id, column: "done" })}
+                          aria-label={`Mark "${t.title}" done`}
+                          className="w-5 h-5 rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] hover:border-[var(--color-green)] flex items-center justify-center shrink-0 cursor-pointer transition-colors group"
+                        >
+                          <Check className="w-3 h-3 text-transparent group-hover:text-[var(--color-green)] transition-colors" />
+                        </motion.button>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[var(--color-ink)] truncate">
+                            {t.title}
+                          </p>
+                          <p className="text-xs text-[var(--color-muted)]">
+                            {t.column}
+                            {t.scheduled_for ? ` · ${t.scheduled_for}` : ""}
+                          </p>
+                        </div>
+                      </div>
+                      <Pill tone="accent" mono>
+                        {t.category}
+                      </Pill>
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+              </ul>
+            )}
 
-      {/* Top matches */}
-      <Section title="Top matches" linkTo="/opportunities" linkLabel="All listings">
-        <p className="text-xs text-[var(--color-muted)] mb-2">
-          Guidance scores — not a hiring probability.
-        </p>
-        {topJobs.length === 0 ? (
-          <p className="text-sm text-[var(--color-muted)]">
-            No jobs yet.{" "}
-            <Link to="/opportunities" className="text-[var(--color-green)]">Paste one.</Link>
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {topJobs.map((j) => (
-              <li key={j.id}>
-                <Link
-                  to={`/opportunities/${j.id}`}
-                  className="block bg-white border border-[var(--color-line)] rounded-xl p-3 no-underline text-[var(--color-ink)] hover:border-[#cfc3b2] transition-colors"
+            {/* Overdue / Backlog */}
+            {backlogTasks.length > 0 && (
+              <div className="mt-4 rounded-xl bg-[var(--color-amber-soft)] border border-[var(--color-amber)]/20 p-3">
+                <button
+                  type="button"
+                  onClick={() => setBacklogOpen((o) => !o)}
+                  className="w-full flex items-center justify-between text-xs font-medium text-[var(--color-amber)] cursor-pointer"
                 >
-                  <div className="flex justify-between items-start gap-3">
-                    <div>
-                      <p className="font-semibold text-sm">{j.company}</p>
-                      <p className="text-xs text-[var(--color-muted)]">{j.title}</p>
-                      {j.card_reason && <p className="text-xs mt-1">{j.card_reason}</p>}
-                    </div>
-                    {j.score != null && (
-                      <span className="font-serif text-2xl leading-none shrink-0">{j.score}</span>
-                    )}
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-    </div>
-  );
-}
+                  <span>
+                    Overdue / Backlog · {backlogTasks.length} open task
+                    {backlogTasks.length === 1 ? "" : "s"} from earlier
+                  </span>
+                  <span className="font-mono">{backlogOpen ? "Hide" : "Review"}</span>
+                </button>
 
-function Section({
-  title,
-  linkTo,
-  linkLabel,
-  children,
-}: {
-  title: string;
-  linkTo: string;
-  linkLabel: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="bg-[var(--color-paper)] border border-[var(--color-line)] rounded-2xl p-4 mb-3">
-      <div className="flex justify-between items-baseline mb-3">
-        <h2 className="font-serif text-lg">{title}</h2>
-        <Link to={linkTo} className="text-xs text-[var(--color-green)] no-underline hover:underline">
-          {linkLabel}
-        </Link>
+                <AnimatePresence initial={false}>
+                  {backlogOpen && (
+                    <motion.ul
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.18 }}
+                      className="mt-2.5 space-y-2 overflow-hidden"
+                    >
+                      {backlogTasks.map((t) => (
+                        <li
+                          key={t.id}
+                          className="rounded-lg bg-[var(--color-paper)] border border-[var(--color-line)] px-3 py-2 flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-[var(--color-ink)] truncate">
+                              {t.title}
+                            </p>
+                            <p className="text-[11px] text-[var(--color-muted)]">
+                              {t.category} · was {t.scheduled_for}
+                            </p>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => rescheduleToday.mutate(t.id)}
+                          >
+                            Move to today
+                          </Button>
+                        </li>
+                      ))}
+                    </motion.ul>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+          </SectionCard>
+
+          <SectionCard
+            eyebrow="Picked for you"
+            title="Top scored matches"
+            linkTo="/opportunities"
+            linkLabel="All opportunities"
+          >
+            <p className="text-xs text-[var(--color-muted)] mb-3">
+              Guidance scores (0–100) reflect written profile alignment — never a hiring probability.
+            </p>
+            {topJobs.length === 0 ? (
+              <EmptyState
+                title="No opportunities yet"
+                description="Paste a job description or refresh your pipeline to see scored matches."
+                action={
+                  <Link
+                    to="/opportunities"
+                    className="text-xs font-medium text-[var(--color-green)] no-underline hover:underline"
+                  >
+                    Go to Opportunities →
+                  </Link>
+                }
+              />
+            ) : (
+              <div className="space-y-2.5">
+                {topJobs.map((j) => (
+                  <JobCard key={j.id} job={j} />
+                ))}
+              </div>
+            )}
+          </SectionCard>
+        </div>
+
+        {/* Right Sidebar */}
+        <SectionCard
+          eyebrow="Coming up"
+          title="Follow-up reminders"
+          linkTo="/applications"
+          linkLabel="Pipeline"
+        >
+          {followUps.length === 0 ? (
+            <EmptyState
+              title="No follow-ups scheduled"
+              description="Set a follow-up date on any tracked job to see reminders here."
+            />
+          ) : (
+            <ul className="divide-y divide-[var(--color-line)]/70">
+              {followUps.map((a) => {
+                const job = jobMap[a.job_id];
+                const isDue = a.follow_up_date! <= today;
+                return (
+                  <li key={a.id} className="py-3 first:pt-1 last:pb-1">
+                    <Link
+                      to={`/opportunities/${a.job_id}`}
+                      className="flex items-start gap-3 no-underline text-[var(--color-ink)] group"
+                    >
+                      <span
+                        className={`font-mono text-[11px] w-20 shrink-0 pt-0.5 tabular-nums ${
+                          isDue
+                            ? "text-[var(--color-amber)] font-semibold"
+                            : "text-[var(--color-muted)]"
+                        }`}
+                      >
+                        {a.follow_up_date === today ? "Today" : a.follow_up_date}
+                      </span>
+                      <span
+                        className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
+                          isDue
+                            ? "bg-[var(--color-amber)]"
+                            : "bg-[var(--color-green)]"
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium group-hover:text-[var(--color-green)] transition-colors truncate">
+                          {job?.company ?? `Job #${a.job_id}`}
+                        </p>
+                        <p className="text-xs text-[var(--color-muted)] truncate">
+                          {job?.title ? `${job.title} · ` : ""}
+                          {a.status}
+                        </p>
+                        {a.note && (
+                          <p className="text-xs text-[var(--color-muted)] mt-1 line-clamp-2">
+                            {a.note}
+                          </p>
+                        )}
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </SectionCard>
       </div>
-      {children}
-    </section>
+    </div>
   );
 }

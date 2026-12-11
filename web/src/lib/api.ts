@@ -183,3 +183,17 @@ export const tasksApi = {
     apiClient.patch<Task>(`/tasks/${id}`, data).then((r) => r.data),
   delete: (id: number) => apiClient.delete(`/tasks/${id}`),
 };
+
+// ── Pipeline ───────────────────────────────────────────────────────────────
+
+export interface PipelineRefreshResult {
+  fetched?: number;
+  added?: number;
+  updated?: number;
+  errors?: string[];
+}
+
+export const pipelineApi = {
+  refresh: () =>
+    apiClient.post<PipelineRefreshResult>("/pipeline/refresh").then((r) => r.data),
+};

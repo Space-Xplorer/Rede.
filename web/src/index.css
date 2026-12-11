@@ -1,56 +1,72 @@
 @import "tailwindcss";
 
-/* ── Design tokens ────────────────────────────────────────────────────────────
-   These mirror the prototype's visual language and extend it with Tailwind.
-   Colours are defined here as CSS custom properties so they can be used in
-   both Tailwind utilities (via @theme) and plain CSS.
-─────────────────────────────────────────────────────────────────────────────*/
+/* ── Rede. Design Tokens (Sky-Blue & Leaf v2) ─────────────────────────────────
+   Mirrors Figma collection "Rede — Foundations" 1:1.
+   ─────────────────────────────────────────────────────────────────────────── */
 @theme {
-  --color-bg: #f3efe6;
-  --color-paper: #fbf8f3;
-  --color-ink: #1e1a16;
-  --color-muted: #5c564e;
-  --color-line: #e3dacd;
-  --color-green: #1d4a38;
-  --color-green-soft: #e7f1eb;
-  --color-amber: #8a5a12;
-  --color-amber-soft: #f6ecd9;
-  --color-gray-soft: #eeeae4;
+  /* Surfaces & Sky Canvas */
+  --color-bg: #eaf4fd;
+  --color-bg-top: #cfe6fb;
+  --color-paper: #ffffff;
+  --color-ink: #0f2a44;
+  --color-muted: #5b7186;
+  --color-line: #d6e4f2;
 
-  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --font-sans: "Segoe UI", system-ui, sans-serif;
+  /* Primary Action & Active Accent */
+  --color-green: #1e5fa8;
+  --color-green-hover: #174a85;
+  --color-green-soft: #e1effb;
+
+  /* Status & Evidence */
+  --color-amber: #b87a14;
+  --color-amber-soft: #fef5e2;
+  --color-red: #c94033;
+  --color-red-soft: #fdebeb;
+  --color-gray-soft: #eef4fa;
+
+  /* Atmospheric Horizon (Leaf Hills) */
+  --color-horizon-mist: #d9ecfc;
+  --color-horizon-far: #a6ba57;
+  --color-horizon-mid: #7da34e;
+  --color-horizon-near: #355919;
+
+  /* Typography */
+  --font-serif: "DM Serif Display", "Iowan Old Style", Palatino, Georgia, serif;
+  --font-sans: "DM Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
-/* ── Base ─────────────────────────────────────────────────────────────────────*/
+/* ── Base ──────────────────────────────────────────────────────────────────── */
 html {
   scroll-behavior: smooth;
 }
 
 body {
-  background-color: var(--color-bg);
+  background: linear-gradient(180deg, var(--color-bg-top) 0%, var(--color-bg) 42%, var(--color-bg) 100%);
+  background-attachment: fixed;
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
 }
 
-/* ── Focus ring ───────────────────────────────────────────────────────────────*/
+/* ── Focus ring ────────────────────────────────────────────────────────────── */
 :focus-visible {
   outline: 2px solid var(--color-green);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
-/* ── Scrollbar (subtle, matches the cream palette) ───────────────────────────*/
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* ── Utilities ─────────────────────────────────────────────────────────────── */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
-::-webkit-scrollbar-track {
-  background: var(--color-bg);
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
-::-webkit-scrollbar-thumb {
-  background: var(--color-line);
-  border-radius: 999px;
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }

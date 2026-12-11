@@ -1,75 +1,33 @@
-import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
-
-const NAV = [
-  ["today", "Today"],
-  ["opportunities", "Opportunities"],
-  ["applications", "Applications"],
-  ["tasks", "Tasks"],
-  ["habits", "Habits"],
-  ["skills", "Skills"],
-  ["news", "News"],
-  ["calendar", "Calendar"],
-  ["profile", "Profile"],
-  ["settings", "Settings"],
-] as const;
+import { Outlet, useLocation } from "react-router-dom";
+import { motion, MotionConfig } from "framer-motion";
+import TopNav from "./TopNav";
+import HorizonBackdrop from "./HorizonBackdrop";
 
 export default function Layout() {
   const location = useLocation();
+
   return (
-    <div className="min-h-screen bg-[var(--color-bg)]">
-      <div className="max-w-[1080px] mx-auto px-5 pb-16 pt-5">
-        {/* Header */}
-        <header className="flex justify-between items-end gap-4 pb-4 border-b border-[var(--color-line)]">
-          <NavLink to="/today" className="no-underline text-[var(--color-ink)]">
-            <span className="font-serif text-[2rem] leading-none tracking-tight block">
-              Rede.
-            </span>
-            <span className="text-[var(--color-muted)] text-sm">
-              Personal career workspace
-            </span>
-          </NavLink>
-          <span className="text-xs text-[var(--color-muted)] border border-[var(--color-line)] rounded-full px-3 py-0.5 bg-[var(--color-paper)]">
-            Local · no network
-          </span>
-        </header>
+    <MotionConfig reducedMotion="user">
+      <div className="relative min-h-screen flex flex-col">
+        <HorizonBackdrop />
+        <TopNav />
 
-        {/* Nav */}
-        <nav
-          className="flex gap-4 overflow-x-auto py-3 mb-5 scrollbar-none"
-          aria-label="Primary"
-        >
-          {NAV.map(([path, label]) => (
-            <NavLink
-              key={path}
-              to={`/${path}`}
-              className={({ isActive }) =>
-                `text-sm whitespace-nowrap pb-0.5 no-underline transition-colors ${
-                  isActive
-                    ? "text-[var(--color-ink)] underline underline-offset-4"
-                    : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
-                }`
-              }
-            >
-              {label}
-            </NavLink>
-          ))}
-        </nav>
+        <div className="relative z-10 flex-1 w-full max-w-[1160px] mx-auto px-4 sm:px-6 pt-8 pb-36">
+          <motion.main
+            key={location.pathname}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <Outlet />
+          </motion.main>
 
-        {/* Page content — animated on route change */}
-        <motion.main
-          key={location.pathname}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.18, ease: "easeOut" }}
-        >
-          <Outlet />
-        </motion.main>
-
-        <footer className="mt-10 text-xs text-[var(--color-muted)]">
-          Your data, on this machine. No account, no server, no network calls.
-        </footer>
+          <footer className="mt-14 pt-6 border-t border-[var(--color-line)]/70 flex flex-wrap justify-between gap-2 text-xs text-[var(--color-muted)]">
+            <span>Rede. — Personal career workspace</span>
+            <span>Your data stays on this machine. No account, no auto-apply, no inbox scraping.</span>
+          </footer>
+        </div>
       </div>
-    </div>
+    </MotionConfig>
   );
 }

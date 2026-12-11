@@ -1,18 +1,29 @@
 /**
- * Opportunities page — slice 1 of milestone 1.
- * Paste a JD + source link → save → list updates.
+ * Opportunities — manual Paste JD drawer, Refresh Pipeline trigger, Filter bar, and Job cards.
  */
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { jobsApi, type JobCreate } from "@/lib/api";
+import { RefreshCw, Plus, Search } from "lucide-react";
+import { jobsApi, pipelineApi, type JobCreate } from "@/lib/api";
+import {
+  Button,
+  Card,
+  EmptyState,
+  JobCard,
+  PageHeader,
+} from "@/components/ui";
 
 const EMPTY_FORM: JobCreate = {
   company: "",
   title: "",
   location: "",
+  season: "",
+  family: "SWE",
+  level: "intern",
   source_url: "",
+  deadline: "",
+  stipend: "",
   jd_text: "",
   eligibility: "needs-checking",
 };
@@ -22,6 +33,14 @@ export default function OpportunitiesPage() {
   const [pasteOpen, setPasteOpen] = useState(false);
   const [form, setForm] = useState<JobCreate>(EMPTY_FORM);
   const [errors, setErrors] = useState<Partial<Record<keyof JobCreate, string>>>({});
+  const [refreshMsg, setRefreshMsg] = useState<string | null>(null);
+  const [refreshErr, setRefreshErr] = useState<string | null>(null);
+
+  // Filters & sort
+  const [search, setSearch] = useState("");
+  const [familyFilter, setFamilyFilter] = useState("all");
+  const [eligFilter, setEligFilter] = useState("all");
+  const [sortBy, setSortBy] = useState<"score" | "deadline" | "recent">("score");
 
   const { data: jobs = [], isLoading } = useQuery({
     queryKey: ["jobs"],
@@ -38,13 +57,27 @@ export default function OpportunitiesPage() {
     },
   });
 
+  const refreshPipeline = useMutation({
+    mutationFn: () => pipelineApi.refresh(),
+    onSuccess: (res) => {
+      setRefreshErr(null);
+      const added = res.added ?? res.fetched ?? 0;
+      setRefreshMsg(`Pipeline refreshed · ${added} listing${added === 1 ? "" : "s"} processed.`);
+      qc.invalidateQueries({ queryKey: ["jobs"] });
+    },
+    onError: () => {
+      setRefreshMsg(null);
+      setRefreshErr("Pipeline refresh unavailable yet — paste a JD manually or check backend.");
+    },
+  });
+
   function validate(): boolean {
     const e: typeof errors = {};
     if (!form.company?.trim()) e.company = "Required";
     if (!form.title?.trim()) e.title = "Required";
     if (!form.jd_text?.trim()) e.jd_text = "Required";
-    if (form.source_url && !form.source_url.startsWith("http")) {
-      e.source_url = "Must start with http or https";
+    if (form.source_url && !/^https?:\/\//i.test(form.source_url)) {
+      e.source_url = "Must start with http:// or https://";
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -56,124 +89,275 @@ export default function OpportunitiesPage() {
     createJob.mutate(form);
   }
 
-  const sorted = [...jobs].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return jobs
+      .filter((j) => {
+        if (familyFilter !== "all" && j.family.toLowerCase() !== familyFilter.toLowerCase()) {
+          return false;
+        }
+        if (eligFilter !== "all" && j.eligibility !== eligFilter) {
+          return false;
+        }
+        if (q) {
+          const hay = `${j.company} ${j.title} ${j.location ?? ""} ${j.card_reason ?? ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === "deadline") {
+          return (a.deadline ?? "9999-99-99").localeCompare(b.deadline ?? "9999-99-99");
+        }
+        if (sortBy === "recent") {
+          return b.id - a.id;
+        }
+        return (b.score ?? -1) - (a.score ?? -1);
+      });
+  }, [jobs, search, familyFilter, eligFilter, sortBy]);
 
   return (
     <div>
-      <header className="mb-5 max-w-2xl">
-        <p className="text-xs text-[var(--color-muted)] uppercase tracking-widest mb-1">
-          Listings
-        </p>
-        <h1 className="font-serif text-[2.15rem] leading-tight tracking-tight">
-          Opportunities
-        </h1>
-        <p className="text-sm text-[var(--color-muted)] mt-1">
-          A higher score is a closer fit on the written reasons — not a chance
-          of being hired.
-        </p>
-      </header>
-
-      {/* Paste panel */}
-      <div className="bg-[var(--color-paper)] border border-[var(--color-line)] rounded-2xl mb-4 overflow-hidden">
-        <button
-          className="w-full text-left px-4 py-3 text-sm font-medium flex justify-between items-center"
-          onClick={() => setPasteOpen((o) => !o)}
-        >
-          <span>Paste a job description</span>
-          <span className="text-[var(--color-muted)]">{pasteOpen ? "−" : "+"}</span>
-        </button>
-
-        <AnimatePresence>
-          {pasteOpen && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
+      <PageHeader
+        eyebrow="Opportunities"
+        title="Jobs worth your time."
+        subtitle="A higher score is a closer fit on written reasons — never a hiring probability."
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setPasteOpen((o) => !o)}
             >
-              <form onSubmit={handleSubmit} className="px-4 pb-4 space-y-3">
+              <Plus className="w-4 h-4" />
+              {pasteOpen ? "Close drawer" : "Paste JD / Add Job"}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={refreshPipeline.isPending}
+              onClick={() => refreshPipeline.mutate()}
+            >
+              <RefreshCw
+                className={`w-4 h-4 ${refreshPipeline.isPending ? "animate-spin" : ""}`}
+              />
+              {refreshPipeline.isPending ? "Refreshing…" : "Refresh Pipeline"}
+            </Button>
+          </>
+        }
+      />
+
+      {refreshMsg && (
+        <div className="mb-4 rounded-xl bg-[var(--color-green-soft)] text-[var(--color-green)] px-4 py-2.5 text-xs font-medium">
+          {refreshMsg}
+        </div>
+      )}
+      {refreshErr && (
+        <div className="mb-4 rounded-xl bg-[var(--color-amber-soft)] text-[var(--color-amber)] px-4 py-2.5 text-xs font-medium">
+          {refreshErr}
+        </div>
+      )}
+
+      {/* Collapsible Paste JD / Add Job Drawer */}
+      <AnimatePresence initial={false}>
+        {pasteOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden mb-5"
+          >
+            <Card className="p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 className="font-serif text-xl text-[var(--color-ink)]">
+                  Paste JD / Add Job
+                </h2>
+                <span className="font-mono text-[11px] text-[var(--color-muted)]">
+                  Manual entry · source_url is never auto-fetched
+                </span>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
                 {createJob.isError && (
-                  <p className="text-sm text-[var(--color-amber)]">
-                    Something went wrong. Try again.
+                  <p className="text-xs text-[var(--color-red)]">
+                    Could not save listing. Check required fields and try again.
                   </p>
                 )}
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   <Field
                     label="Company *"
                     error={errors.company}
                     value={form.company ?? ""}
                     onChange={(v) => setForm((f) => ({ ...f, company: v }))}
+                    placeholder="e.g. Razorpay"
                   />
                   <Field
                     label="Title *"
                     error={errors.title}
                     value={form.title ?? ""}
                     onChange={(v) => setForm((f) => ({ ...f, title: v }))}
+                    placeholder="e.g. Backend Engineering Intern"
                   />
                   <Field
                     label="Location"
                     value={form.location ?? ""}
                     onChange={(v) => setForm((f) => ({ ...f, location: v }))}
+                    placeholder="Bengaluru / Remote"
                   />
+                  <Field
+                    label="Season"
+                    value={form.season ?? ""}
+                    onChange={(v) => setForm((f) => ({ ...f, season: v }))}
+                    placeholder="Summer 2026"
+                  />
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1">
+                      Family
+                    </label>
+                    <select
+                      className="w-full bg-[var(--color-paper)] border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm"
+                      value={form.family ?? "SWE"}
+                      onChange={(e) => setForm((f) => ({ ...f, family: e.target.value }))}
+                    >
+                      <option value="SWE">SWE</option>
+                      <option value="AI">AI</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1">
+                      Level
+                    </label>
+                    <select
+                      className="w-full bg-[var(--color-paper)] border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm"
+                      value={form.level ?? "intern"}
+                      onChange={(e) => setForm((f) => ({ ...f, level: e.target.value }))}
+                    >
+                      <option value="intern">intern</option>
+                      <option value="senior">senior</option>
+                      <option value="unknown">unknown</option>
+                    </select>
+                  </div>
                   <Field
                     label="Source URL"
                     error={errors.source_url}
                     value={form.source_url ?? ""}
                     onChange={(v) => setForm((f) => ({ ...f, source_url: v }))}
                     placeholder="https://company.com/jobs/123"
-                    hint="Stored and displayed. Never fetched."
+                  />
+                  <Field
+                    label="Deadline"
+                    type="date"
+                    value={form.deadline ?? ""}
+                    onChange={(v) => setForm((f) => ({ ...f, deadline: v }))}
+                  />
+                  <Field
+                    label="Stipend"
+                    value={form.stipend ?? ""}
+                    onChange={(v) => setForm((f) => ({ ...f, stipend: v }))}
+                    placeholder="e.g. ₹45,000/mo"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs text-[var(--color-muted)] mb-1">
-                    Description *
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1">
+                    Job description (jd_text) *
                   </label>
                   <textarea
-                    className="w-full min-h-32 bg-white border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm resize-y"
+                    className="w-full min-h-32 bg-[var(--color-paper)] border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm resize-y"
                     value={form.jd_text ?? ""}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, jd_text: e.target.value }))
-                    }
-                    placeholder="Paste the full description. Stays on this machine."
+                    onChange={(e) => setForm((f) => ({ ...f, jd_text: e.target.value }))}
+                    placeholder="Paste the raw job description text here. Stored locally on this machine."
                   />
                   {errors.jd_text && (
-                    <p className="text-xs text-[var(--color-amber)] mt-0.5">
+                    <p className="text-xs text-[var(--color-amber)] mt-1">
                       {errors.jd_text}
                     </p>
                   )}
                 </div>
 
-                <p className="text-xs text-[var(--color-muted)]">
-                  Saved locally. Marked Needs checking — no model runs until
-                  you connect one.
-                </p>
-
-                <button
-                  type="submit"
-                  disabled={createJob.isPending}
-                  className="bg-[var(--color-green)] text-[#f7f4ee] text-sm rounded-full px-5 py-2 disabled:opacity-50"
-                >
-                  {createJob.isPending ? "Saving…" : "Save listing"}
-                </button>
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <p className="text-xs text-[var(--color-muted)]">
+                    Saved locally as needs-checking until scored.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button variant="ghost" onClick={() => setPasteOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button type="submit" variant="primary" disabled={createJob.isPending}>
+                      {createJob.isPending ? "Saving…" : "Save listing"}
+                    </Button>
+                  </div>
+                </div>
               </form>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+            </Card>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* Job list */}
+      {/* Filter Bar */}
+      <Card className="px-4 py-3 mb-4 flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2 flex-1 min-w-48">
+          <Search className="w-4 h-4 text-[var(--color-muted)] shrink-0" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search company, role, location, or reason…"
+            className="w-full bg-transparent text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:outline-none"
+          />
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <select
+            aria-label="Filter by family"
+            value={familyFilter}
+            onChange={(e) => setFamilyFilter(e.target.value)}
+            className="rounded-full bg-[var(--color-gray-soft)] px-3 py-1 text-xs font-medium text-[var(--color-ink)] border border-transparent cursor-pointer"
+          >
+            <option value="all">Family: All</option>
+            <option value="SWE">SWE</option>
+            <option value="AI">AI</option>
+            <option value="Other">Other</option>
+          </select>
+
+          <select
+            aria-label="Filter by eligibility"
+            value={eligFilter}
+            onChange={(e) => setEligFilter(e.target.value)}
+            className="rounded-full bg-[var(--color-gray-soft)] px-3 py-1 text-xs font-medium text-[var(--color-ink)] border border-transparent cursor-pointer"
+          >
+            <option value="all">Eligibility: All</option>
+            <option value="clear">clear</option>
+            <option value="needs-checking">needs-checking</option>
+            <option value="mismatch">mismatch</option>
+          </select>
+
+          <select
+            aria-label="Sort listings"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as "score" | "deadline" | "recent")}
+            className="rounded-full bg-[var(--color-gray-soft)] px-3 py-1 text-xs font-medium text-[var(--color-ink)] border border-transparent cursor-pointer"
+          >
+            <option value="score">Sort: Score ↓</option>
+            <option value="deadline">Sort: Deadline</option>
+            <option value="recent">Sort: Recent</option>
+          </select>
+        </div>
+      </Card>
+
+      {/* Job Cards */}
       {isLoading ? (
-        <p className="text-sm text-[var(--color-muted)]">Loading…</p>
-      ) : sorted.length === 0 ? (
-        <p className="text-sm text-[var(--color-muted)]">
-          No listings yet. Paste one above.
-        </p>
+        <p className="text-sm text-[var(--color-muted)] py-8">Loading listings…</p>
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          title="No matching opportunities"
+          description="Try clearing your filters, pasting a job description, or refreshing the pipeline."
+        />
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-3">
           <AnimatePresence initial={false}>
-            {sorted.map((job) => (
+            {filtered.map((job) => (
               <motion.li
                 key={job.id}
                 layout
@@ -182,44 +366,7 @@ export default function OpportunitiesPage() {
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.18 }}
               >
-                <Link
-                  to={`/opportunities/${job.id}`}
-                  className="block border border-[var(--color-line)] rounded-2xl p-4 bg-[var(--color-paper)] hover:border-[#cfc3b2] transition-colors no-underline text-[var(--color-ink)]"
-                >
-                  <div className="flex justify-between gap-4">
-                    <div>
-                      <p className="font-semibold">{job.company}</p>
-                      <p className="text-sm text-[var(--color-muted)]">{job.title}</p>
-                      {job.location && (
-                        <p className="text-xs text-[var(--color-muted)] mt-0.5">
-                          {job.location}
-                          {job.deadline ? ` · Deadline ${job.deadline}` : ""}
-                        </p>
-                      )}
-                      {job.card_reason && (
-                        <p className="text-sm mt-1">{job.card_reason}</p>
-                      )}
-                      <div className="flex gap-1.5 flex-wrap mt-2">
-                        <EligChip state={job.eligibility} label={job.eligibility_label} />
-                        {job.level_label && (
-                          <span className="text-xs border border-[var(--color-line)] rounded-full px-2 py-0.5">
-                            {job.level_label}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    {job.score != null && (
-                      <div className="text-right shrink-0">
-                        <span className="font-serif text-[1.8rem] leading-none block">
-                          {job.score}
-                        </span>
-                        <span className="text-[0.72rem] text-[var(--color-muted)] uppercase tracking-wide">
-                          Guidance
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </Link>
+                <JobCard job={job} />
               </motion.li>
             ))}
           </AnimatePresence>
@@ -235,49 +382,28 @@ function Field({
   onChange,
   error,
   placeholder,
-  hint,
+  type = "text",
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   error?: string;
   placeholder?: string;
-  hint?: string;
+  type?: string;
 }) {
   return (
     <div>
-      <label className="block text-xs text-[var(--color-muted)] mb-1">{label}</label>
+      <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1">
+        {label}
+      </label>
       <input
-        type="text"
-        className="w-full bg-white border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm"
+        type={type}
+        className="w-full bg-[var(--color-paper)] border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted)]"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
       />
-      {hint && <p className="text-xs text-[var(--color-muted)] mt-0.5">{hint}</p>}
       {error && <p className="text-xs text-[var(--color-amber)] mt-0.5">{error}</p>}
     </div>
-  );
-}
-
-function EligChip({
-  state,
-  label,
-}: {
-  state: string;
-  label: string | null;
-}) {
-  const cls =
-    state === "needs-checking"
-      ? "bg-[var(--color-amber-soft)] text-[var(--color-amber)] border-[#e4d2ae]"
-      : state === "mismatch"
-      ? "bg-[var(--color-gray-soft)] text-[var(--color-ink)]"
-      : "text-[var(--color-muted)]";
-  return (
-    <span
-      className={`text-xs border rounded-full px-2 py-0.5 border-[var(--color-line)] ${cls}`}
-    >
-      {label ?? state}
-    </span>
   );
 }

@@ -1,22 +1,21 @@
 /**
- * Tasks — Kanban board with drag-and-drop (dnd-kit) + spring animations (Framer Motion).
- *
- * Drag feel: cards lift with a subtle scale+shadow, snap into place with a
- * spring bounce ("puppy-like"). Drop targets highlight as you hover.
+ * Tasks — 3-column Drag-and-Drop Kanban (dnd-kit + Framer Motion).
+ * Outer wrapper handles @dnd-kit transforms; inner surface handles hover/tap motion.
  */
-import { useState, useRef } from "react";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { motion, AnimatePresence, Reorder } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   DndContext,
   DragOverlay,
   PointerSensor,
   useSensor,
   useSensors,
+  useDroppable,
   closestCenter,
   type DragStartEvent,
   type DragEndEvent,
-  type DragOverEvent,
 } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -24,7 +23,9 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { GripVertical, Trash2 } from "lucide-react";
 import { tasksApi, type Task, type TaskCreate } from "@/lib/api";
+import { Button, Card, PageHeader, Pill } from "@/components/ui";
 
 const COLUMNS = [
   { key: "todo", label: "To do" },
@@ -32,23 +33,22 @@ const COLUMNS = [
   { key: "done", label: "Done" },
 ] as const;
 
-type ColumnKey = (typeof COLUMNS)[number]["key"];
 const CATEGORIES = ["Applications", "Learning", "Projects", "Admin"] as const;
-
-// Spring config — snappy, slightly bouncy
-const SPRING = { type: "spring", stiffness: 500, damping: 30 };
 
 export default function TasksPage() {
   const qc = useQueryClient();
+  const [catFilter, setCatFilter] = useState<string>("All");
   const [newTitle, setNewTitle] = useState("");
-  const [newCategory, setNewCategory] = useState<(typeof CATEGORIES)[number]>("Admin");
-  const [newToday, setNewToday] = useState(false);
+  const [newCategory, setNewCategory] = useState<(typeof CATEGORIES)[number]>("Applications");
+  const [newToday, setNewToday] = useState(true);
+  const [newScheduledFor, setNewScheduledFor] = useState("");
   const [addError, setAddError] = useState("");
   const [activeId, setActiveId] = useState<number | null>(null);
 
   const { data: tasks = [] } = useQuery({
     queryKey: ["tasks"],
     queryFn: () => tasksApi.list(),
+    staleTime: 0,
   });
 
   const createTask = useMutation({
@@ -57,6 +57,7 @@ export default function TasksPage() {
       qc.invalidateQueries({ queryKey: ["tasks"] });
       qc.invalidateQueries({ queryKey: ["tasks", "today"] });
       setNewTitle("");
+      setNewScheduledFor("");
       setAddError("");
     },
   });
@@ -64,6 +65,15 @@ export default function TasksPage() {
   const moveTask = useMutation({
     mutationFn: ({ id, column }: { id: number; column: string }) =>
       tasksApi.update(id, { column }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["tasks", "today"] });
+    },
+  });
+
+  const toggleToday = useMutation({
+    mutationFn: ({ id, today }: { id: number; today: boolean }) =>
+      tasksApi.update(id, { today }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["tasks"] });
       qc.invalidateQueries({ queryKey: ["tasks", "today"] });
@@ -79,8 +89,13 @@ export default function TasksPage() {
   });
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
   );
+
+  const visibleTasks =
+    catFilter === "All"
+      ? tasks
+      : tasks.filter((t) => t.category.toLowerCase() === catFilter.toLowerCase());
 
   const activeTask = activeId ? tasks.find((t) => t.id === activeId) ?? null : null;
 
@@ -94,7 +109,6 @@ export default function TasksPage() {
     if (!over) return;
 
     const taskId = Number(active.id);
-    // over.id is either a task id (sortable) or a column key (droppable area)
     const overId = String(over.id);
     const targetColumn = COLUMNS.find((c) => c.key === overId);
 
@@ -103,13 +117,13 @@ export default function TasksPage() {
       if (task && task.column !== targetColumn.key) {
         moveTask.mutate({ id: taskId, column: targetColumn.key });
       }
-    } else {
-      // Dropped onto another task — find that task's column
-      const overTask = tasks.find((t) => t.id === Number(overId));
-      const task = tasks.find((t) => t.id === taskId);
-      if (overTask && task && task.column !== overTask.column) {
-        moveTask.mutate({ id: taskId, column: overTask.column });
-      }
+      return;
+    }
+
+    const overTask = tasks.find((t) => t.id === Number(overId));
+    const task = tasks.find((t) => t.id === taskId);
+    if (overTask && task && task.column !== overTask.column) {
+      moveTask.mutate({ id: taskId, column: overTask.column });
     }
   }
 
@@ -119,83 +133,125 @@ export default function TasksPage() {
       setAddError("Title is required");
       return;
     }
-    createTask.mutate({ title: newTitle.trim(), category: newCategory, today: newToday });
+    createTask.mutate({
+      title: newTitle.trim(),
+      category: newCategory,
+      today: newToday,
+      scheduled_for: newScheduledFor || undefined,
+    });
   }
 
   return (
     <div>
-      <header className="mb-5">
-        <p className="text-xs text-[var(--color-muted)] uppercase tracking-widest mb-1">Board</p>
-        <h1 className="font-serif text-[2.15rem] leading-tight tracking-tight">Tasks</h1>
-      </header>
+      <PageHeader
+        eyebrow="Tasks · Drag & Drop Kanban"
+        title="Small actions, real progress."
+        actions={
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {["All", ...CATEGORIES].map((cat) => {
+              const active = catFilter === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCatFilter(cat)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+                    active
+                      ? "bg-[var(--color-green-soft)] text-[var(--color-green)]"
+                      : "bg-[var(--color-gray-soft)] text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+        }
+      />
 
-      {/* Add task */}
-      <form
-        onSubmit={handleAdd}
-        className="bg-[var(--color-paper)] border border-[var(--color-line)] rounded-2xl p-4 mb-5"
-      >
-        <div className="flex gap-2 flex-wrap">
+      {/* Add-task bar */}
+      <Card className="p-3.5 mb-5">
+        <form onSubmit={handleAdd} className="flex flex-wrap items-center gap-2.5">
           <input
             type="text"
-            className="flex-1 min-w-48 bg-white border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm"
-            placeholder="New task…"
+            className="flex-1 min-w-52 bg-[var(--color-paper)] border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted)]"
+            placeholder="Add a task (e.g. Follow up with Razorpay)…"
             value={newTitle}
-            onChange={(e) => { setNewTitle(e.target.value); setAddError(""); }}
+            onChange={(e) => {
+              setNewTitle(e.target.value);
+              setAddError("");
+            }}
           />
-          <select
-            className="bg-white border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm"
-            value={newCategory}
-            onChange={(e) => setNewCategory(e.target.value as (typeof CATEGORIES)[number])}
-          >
-            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-          </select>
-          <label className="flex items-center gap-1.5 text-sm cursor-pointer select-none">
-            <input type="checkbox" checked={newToday} onChange={(e) => setNewToday(e.target.checked)} />
-            On Today
-          </label>
-          <motion.button
-            type="submit"
-            disabled={createTask.isPending}
-            whileTap={{ scale: 0.95 }}
-            className="bg-[var(--color-green)] text-[#f7f4ee] text-sm rounded-full px-5 py-2 disabled:opacity-60"
-          >
-            Add
-          </motion.button>
-        </div>
-        {addError && <p className="text-xs text-[var(--color-amber)] mt-1.5">{addError}</p>}
-      </form>
 
-      {/* Board */}
+          <select
+            aria-label="Task category"
+            className="bg-[var(--color-gray-soft)] rounded-lg px-3 py-2 text-xs font-medium text-[var(--color-ink)] cursor-pointer"
+            value={newCategory}
+            onChange={(e) =>
+              setNewCategory(e.target.value as (typeof CATEGORIES)[number])
+            }
+          >
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+
+          <input
+            type="date"
+            aria-label="Scheduled date"
+            className="bg-[var(--color-gray-soft)] rounded-lg px-2.5 py-2 text-xs text-[var(--color-ink)]"
+            value={newScheduledFor}
+            onChange={(e) => setNewScheduledFor(e.target.value)}
+          />
+
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-[var(--color-gray-soft)] text-xs font-medium text-[var(--color-ink)] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={newToday}
+              onChange={(e) => setNewToday(e.target.checked)}
+            />
+            Today
+          </label>
+
+          <Button type="submit" variant="primary" size="md" disabled={createTask.isPending}>
+            {createTask.isPending ? "Adding…" : "Add task"}
+          </Button>
+        </form>
+        {addError && <p className="text-xs text-[var(--color-amber)] mt-1.5">{addError}</p>}
+      </Card>
+
+      {/* 3-Column Board */}
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
-        <div className="grid grid-cols-3 gap-3 max-md:grid-cols-1 items-start">
-          {COLUMNS.map(({ key, label }) => {
-            const columnTasks = tasks.filter((t) => t.column === key);
-            return (
-              <Column
-                key={key}
-                columnKey={key}
-                label={label}
-                tasks={columnTasks}
-                isDragTarget={activeId !== null}
-                onDelete={(id) => deleteTask.mutate(id)}
-                onMove={(id, col) => moveTask.mutate({ id, column: col })}
-                activeId={activeId}
-              />
-            );
-          })}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+          {COLUMNS.map(({ key, label }) => (
+            <KanbanColumn
+              key={key}
+              columnKey={key}
+              label={label}
+              tasks={visibleTasks.filter((t) => t.column === key)}
+              isDraggingAny={activeId !== null}
+              onToggleToday={(id, today) => toggleToday.mutate({ id, today })}
+              onDelete={(id) => deleteTask.mutate(id)}
+            />
+          ))}
         </div>
 
-        {/* Ghost card while dragging */}
-        <DragOverlay dropAnimation={{ duration: 200, easing: "cubic-bezier(0.18,0.67,0.6,1.22)" }}>
+        <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.22,1,0.36,1)" }}>
           {activeTask && (
-            <div className="bg-white border-2 border-[var(--color-green)] rounded-xl p-3 shadow-xl rotate-1 scale-105 opacity-95">
-              <p className="text-sm font-medium">{activeTask.title}</p>
-              <p className="text-xs text-[var(--color-muted)]">{activeTask.category}</p>
+            <div className="rounded-lg bg-[var(--color-paper)] border-2 border-[var(--color-green)] p-3.5 shadow-xl scale-[1.02] rotate-1">
+              <p className="text-sm font-medium text-[var(--color-ink)]">
+                {activeTask.title}
+              </p>
+              <p className="text-xs text-[var(--color-muted)] mt-1">
+                {activeTask.category}
+              </p>
             </div>
           )}
         </DragOverlay>
@@ -204,137 +260,162 @@ export default function TasksPage() {
   );
 }
 
-// ── Column ─────────────────────────────────────────────────────────────────────
-
-function Column({
+function KanbanColumn({
   columnKey,
   label,
   tasks,
-  isDragTarget,
+  isDraggingAny,
+  onToggleToday,
   onDelete,
-  onMove,
-  activeId,
 }: {
-  columnKey: ColumnKey;
+  columnKey: string;
   label: string;
   tasks: Task[];
-  isDragTarget: boolean;
+  isDraggingAny: boolean;
+  onToggleToday: (id: number, today: boolean) => void;
   onDelete: (id: number) => void;
-  onMove: (id: number, col: string) => void;
-  activeId: number | null;
 }) {
-  const { setNodeRef, isOver } = useSortable({
-    id: columnKey,
-    disabled: true, // columns aren't sortable themselves
-  } as Parameters<typeof useSortable>[0]);
+  const { setNodeRef, isOver } = useDroppable({ id: columnKey });
 
-  // We use a simple droppable by giving the column a data-id for DnD detection
   return (
     <section
       ref={setNodeRef}
-      data-column={columnKey}
-      className={`bg-[var(--color-paper)] border rounded-2xl p-3 min-h-36 transition-colors ${
-        isDragTarget && isOver
-          ? "border-[var(--color-green)] bg-[var(--color-green-soft)]"
+      className={`rounded-xl bg-[var(--color-paper)]/85 border p-4 min-h-64 transition-colors ${
+        isOver
+          ? "border-[var(--color-green)] bg-[var(--color-green-soft)]/30"
+          : isDraggingAny
+          ? "border-[var(--color-line)] border-dashed"
           : "border-[var(--color-line)]"
       }`}
     >
-      <h2 className="text-xs font-medium uppercase tracking-widest text-[var(--color-muted)] mb-3 flex justify-between">
-        <span>{label}</span>
-        <span className="font-normal">{tasks.length}</span>
-      </h2>
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-sm font-semibold text-[var(--color-ink)]">{label}</h2>
+        <span className="font-mono text-xs text-[var(--color-muted)] tabular-nums">
+          {tasks.length}
+        </span>
+      </div>
 
       <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-        <AnimatePresence initial={false}>
+        <ul className="space-y-2.5">
           {tasks.map((task) => (
             <SortableTaskCard
               key={task.id}
               task={task}
-              currentColumn={columnKey}
+              onToggleToday={onToggleToday}
               onDelete={onDelete}
-              onMove={onMove}
-              isDragging={activeId === task.id}
             />
           ))}
-        </AnimatePresence>
-        {tasks.length === 0 && (
-          <p className="text-xs text-[var(--color-muted)] text-center py-4">
-            {isDragTarget ? "Drop here" : "Empty"}
-          </p>
-        )}
+        </ul>
       </SortableContext>
     </section>
   );
 }
 
-// ── Sortable task card ─────────────────────────────────────────────────────────
-
 function SortableTaskCard({
   task,
-  currentColumn,
+  onToggleToday,
   onDelete,
-  onMove,
-  isDragging,
 }: {
   task: Task;
-  currentColumn: ColumnKey;
+  onToggleToday: (id: number, today: boolean) => void;
   onDelete: (id: number) => void;
-  onMove: (id: number, col: string) => void;
-  isDragging: boolean;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging: dndIsDragging } =
-    useSortable({ id: task.id });
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: task.id });
 
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
-    opacity: dndIsDragging ? 0.3 : 1, // fade the original while dragging
+    opacity: isDragging ? 0.35 : 1,
   };
 
-  const otherColumns = COLUMNS.filter((c) => c.key !== currentColumn);
-
   return (
-    <motion.div
-      ref={setNodeRef}
-      style={style}
-      layout
-      initial={{ opacity: 0, scale: 0.95, y: 6 }}
-      animate={{ opacity: dndIsDragging ? 0.3 : 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.9, y: -4 }}
-      transition={SPRING}
-      className="bg-white border border-[var(--color-line)] rounded-xl p-3 mb-2 cursor-grab active:cursor-grabbing select-none"
-      {...attributes}
-      {...listeners}
-    >
-      <p className="text-sm font-medium leading-snug">{task.title}</p>
-      <p className="text-xs text-[var(--color-muted)] mt-0.5">
-        {task.category}{task.today ? " · On Today" : ""}
-      </p>
-
-      {/* Controls — stop drag propagation so clicks register */}
-      <div
-        className="flex gap-1 mt-2 flex-wrap"
-        onPointerDown={(e) => e.stopPropagation()}
+    <li ref={setNodeRef} style={style}>
+      <motion.div
+        whileHover={{ y: -1 }}
+        transition={{ duration: 0.14 }}
+        className="rounded-lg bg-[var(--color-paper)] border border-[var(--color-line)] p-3.5 shadow-[0_1px_2px_rgba(15,42,68,0.03)] group"
       >
-        {otherColumns.map((col) => (
-          <motion.button
-            key={col.key}
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.93 }}
-            onClick={(e) => { e.stopPropagation(); onMove(task.id, col.key); }}
-            className="text-xs border border-[var(--color-line)] rounded-full px-2 py-0.5 hover:border-[var(--color-green)] transition-colors"
+        <div className="flex items-start gap-2">
+          <button
+            type="button"
+            aria-label="Drag task"
+            {...attributes}
+            {...listeners}
+            className="mt-0.5 text-[var(--color-muted)]/60 hover:text-[var(--color-ink)] cursor-grab active:cursor-grabbing shrink-0"
           >
-            → {col.label}
-          </motion.button>
-        ))}
-        <motion.button
-          whileTap={{ scale: 0.88 }}
-          onClick={(e) => { e.stopPropagation(); onDelete(task.id); }}
-          className="text-xs text-[var(--color-muted)] hover:text-red-500 ml-auto transition-colors"
-        >
-          ✕
-        </motion.button>
-      </div>
-    </motion.div>
+            <GripVertical className="w-4 h-4" />
+          </button>
+
+          <p
+            className={`text-sm font-medium flex-1 leading-snug ${
+              task.column === "done"
+                ? "line-through text-[var(--color-muted)]"
+                : "text-[var(--color-ink)]"
+            }`}
+          >
+            {task.title}
+          </p>
+
+          <button
+            type="button"
+            aria-label={`Delete task ${task.title}`}
+            onClick={() => onDelete(task.id)}
+            className="opacity-0 group-hover:opacity-100 text-[var(--color-muted)] hover:text-[var(--color-red)] transition-opacity cursor-pointer shrink-0"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <div className="mt-2.5 flex items-center gap-1.5 flex-wrap pl-6">
+          <Pill tone="neutral" mono>
+            {task.category}
+          </Pill>
+
+          <button
+            type="button"
+            onClick={() => onToggleToday(task.id, !task.today)}
+            className="cursor-pointer"
+            title="Toggle Today flag"
+          >
+            <Pill tone={task.today ? "accent" : "neutral"} mono>
+              {task.today ? "Today" : "Pin Today"}
+            </Pill>
+          </button>
+
+          {task.scheduled_for && (
+            <Pill tone="neutral" mono>
+              {task.scheduled_for}
+            </Pill>
+          )}
+
+          {task.completed_at && (
+            <Pill tone="leaf" mono>
+              Done {task.completed_at.slice(0, 10)}
+            </Pill>
+          )}
+
+          {task.job_id && (
+            <Link to={`/opportunities/${task.job_id}`} className="no-underline">
+              <Pill tone="accent" mono>
+                Job #{task.job_id}
+              </Pill>
+            </Link>
+          )}
+
+          {task.goal_id && (
+            <Pill tone="amber" mono>
+              Goal: {task.goal_id}
+            </Pill>
+          )}
+        </div>
+      </motion.div>
+    </li>
   );
 }

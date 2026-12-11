@@ -1,11 +1,27 @@
 /**
- * Job detail — score breakdown, track, follow-up, star rating, edit, delete.
+ * Job detail — Explainable Match Panel, Skill Gaps table, Pipeline Controls,
+ * Edit/Delete actions, and Untrusted Full JD Viewer.
  */
 import { useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { jobsApi, applicationsApi, type ApplicationUpdate, type JobCreate } from "@/lib/api";
+import { ExternalLink, ShieldAlert } from "lucide-react";
+import {
+  jobsApi,
+  applicationsApi,
+  type ApplicationUpdate,
+  type Job,
+  type JobCreate,
+} from "@/lib/api";
+import {
+  Button,
+  Card,
+  EvidencePill,
+  ScoreBadge,
+  SectionCard,
+  StarRating,
+} from "@/components/ui";
 
 const STAGES = ["saved", "applied", "interview", "offer", "rejected"] as const;
 
@@ -24,7 +40,6 @@ export default function JobDetailPage() {
     enabled: !!jobId,
   });
 
-  // Keep staleTime short so returning to this page always shows fresh data
   const { data: application, isLoading: appLoading } = useQuery({
     queryKey: ["applications", "job", jobId],
     queryFn: () => applicationsApi.getByJob(jobId).catch(() => null),
@@ -34,7 +49,10 @@ export default function JobDetailPage() {
 
   const trackJob = useMutation({
     mutationFn: () => applicationsApi.upsert({ job_id: jobId, status: "saved" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["applications", "job", jobId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["applications", "job", jobId] });
+      qc.invalidateQueries({ queryKey: ["applications"] });
+    },
   });
 
   const updateApp = useMutation({
@@ -48,7 +66,10 @@ export default function JobDetailPage() {
 
   const removeTracking = useMutation({
     mutationFn: () => applicationsApi.delete(application!.id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["applications", "job", jobId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["applications", "job", jobId] });
+      qc.invalidateQueries({ queryKey: ["applications"] });
+    },
   });
 
   const updateJob = useMutation({
@@ -68,55 +89,90 @@ export default function JobDetailPage() {
     },
   });
 
-  if (jobLoading) return <p className="text-sm text-[var(--color-muted)] py-8">Loading…</p>;
-  if (!job) return (
-    <div className="py-8">
-      <p className="text-sm text-[var(--color-muted)]">Job not found.</p>
-      <Link to="/opportunities" className="text-sm text-[var(--color-green)]">← Opportunities</Link>
-    </div>
-  );
+  if (jobLoading) {
+    return <p className="text-sm text-[var(--color-muted)] py-8">Loading…</p>;
+  }
+
+  if (!job) {
+    return (
+      <div className="py-8">
+        <p className="text-sm text-[var(--color-muted)]">Job not found.</p>
+        <Link to="/opportunities" className="text-sm text-[var(--color-green)]">
+          ← Opportunities
+        </Link>
+      </div>
+    );
+  }
+
+  const safeUrl =
+    job.source_url && /^https?:\/\//i.test(job.source_url) ? job.source_url : null;
+
+  const eyebrowParts = [
+    job.company,
+    job.location,
+    job.season,
+    job.stipend,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+    .toUpperCase();
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-3">
-        <Link to="/opportunities" className="text-xs text-[var(--color-green)] no-underline hover:underline">
-          ← Opportunities
+      {/* Top breadcrumb + Edit/Delete */}
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
+        <Link
+          to="/opportunities"
+          className="text-xs font-medium text-[var(--color-green)] no-underline hover:underline"
+        >
+          ← Back to Opportunities
         </Link>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setEditing((e) => !e)}
-            className="text-xs border border-[var(--color-line)] rounded-full px-3 py-1 hover:border-[var(--color-green)]"
-          >
+
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="secondary" onClick={() => setEditing((e) => !e)}>
             {editing ? "Cancel" : "Edit"}
-          </button>
+          </Button>
           {!confirmDelete ? (
-            <button
-              onClick={() => setConfirmDelete(true)}
-              className="text-xs border border-[var(--color-line)] rounded-full px-3 py-1 hover:border-red-400 hover:text-red-600"
-            >
+            <Button size="sm" variant="destructive" onClick={() => setConfirmDelete(true)}>
               Delete
-            </button>
+            </Button>
           ) : (
-            <span className="flex gap-1 items-center">
-              <span className="text-xs text-[var(--color-muted)]">Delete this listing?</span>
-              <button
-                onClick={() => deleteJob.mutate()}
-                className="text-xs bg-red-600 text-white rounded-full px-3 py-1"
-              >
+            <span className="inline-flex items-center gap-1.5">
+              <span className="text-xs text-[var(--color-muted)]">Delete?</span>
+              <Button size="sm" variant="destructive" onClick={() => deleteJob.mutate()}>
                 Yes, delete
-              </button>
-              <button
-                onClick={() => setConfirmDelete(false)}
-                className="text-xs border border-[var(--color-line)] rounded-full px-3 py-1"
-              >
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>
                 Cancel
-              </button>
+              </Button>
             </span>
           )}
         </div>
       </div>
 
-      {/* Edit form */}
+      {/* Header */}
+      <header className="mb-6">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-muted)] mb-1">
+          {eyebrowParts}
+        </p>
+        <h1 className="font-serif text-[32px] leading-10 tracking-[-0.02em] text-[var(--color-ink)]">
+          {job.title}
+        </h1>
+        {safeUrl && (
+          <a
+            href={safeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 mt-1.5 font-mono text-xs text-[var(--color-green)] hover:underline break-all"
+          >
+            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+            {safeUrl}
+            <span className="text-[var(--color-muted)]">(manual link · never auto-fetched)</span>
+          </a>
+        )}
+      </header>
+
+      {/* Collapsible Edit Form */}
       <AnimatePresence>
         {editing && (
           <motion.div
@@ -124,308 +180,347 @@ export default function JobDetailPage() {
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="overflow-hidden"
+            className="overflow-hidden mb-5"
           >
-            <EditForm job={job} onSave={(data) => updateJob.mutate(data)} saving={updateJob.isPending} />
+            <EditForm
+              job={job}
+              onSave={(data) => updateJob.mutate(data)}
+              saving={updateJob.isPending}
+            />
           </motion.div>
         )}
       </AnimatePresence>
 
-      <div className="grid grid-cols-[1fr_280px] gap-4 items-start max-md:grid-cols-1">
-        {/* Main column */}
-        <div className="space-y-3">
-          <header>
-            <p className="text-xs text-[var(--color-muted)] uppercase tracking-widest">{job.title}</p>
-            <h1 className="font-serif text-[2.15rem] leading-tight tracking-tight">{job.company}</h1>
-            {job.location && <p className="text-sm text-[var(--color-muted)]">{job.location}</p>}
-          </header>
+      {/* 2-Column Editorial Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.65fr_1fr] gap-5 items-start">
+        {/* Main Column */}
+        <div className="space-y-5">
+          {/* Explainable Match Panel */}
+          <Card className="p-5 sm:p-6">
+            <div className="flex items-start gap-4 mb-5">
+              <ScoreBadge score={job.score} size="lg" />
+              <div className="min-w-0 flex-1">
+                <h2 className="font-serif text-[22px] leading-7 text-[var(--color-ink)]">
+                  Why this fits you
+                </h2>
+                <p className="text-sm text-[var(--color-muted)] mt-1 leading-relaxed">
+                  {job.card_reason ??
+                    "Score and written breakdown appear once the listing is evaluated against your profile.yaml."}
+                </p>
+              </div>
+            </div>
 
-          {job.breakdown.length > 0 && (
-            <section className="bg-[var(--color-paper)] border border-[var(--color-line)] rounded-2xl p-4">
-              <h2 className="font-serif text-lg mb-3">Why this score</h2>
-              {job.card_reason && (
-                <p className="text-sm text-[var(--color-muted)] mb-3">{job.card_reason}</p>
-              )}
-              <div className="space-y-3">
+            {job.breakdown.length > 0 && (
+              <div className="border-t border-[var(--color-line)] pt-3 divide-y divide-[var(--color-line)]/70">
                 {job.breakdown.map((row, i) => (
-                  <div key={i} className="grid grid-cols-[9.5rem_1fr] gap-3 max-sm:grid-cols-1">
-                    <div>
-                      <p className="text-sm font-medium">{row.label}</p>
-                      <span className={`inline-block mt-1 text-xs rounded-full px-2 py-0.5 border ${markClass(row.mark)}`}>
-                        {row.mark}
-                      </span>
+                  <div
+                    key={i}
+                    className="py-3 grid grid-cols-1 sm:grid-cols-[150px_1fr_auto] gap-2 sm:gap-4 items-center"
+                  >
+                    <p className="text-sm font-medium text-[var(--color-ink)]">
+                      {row.label}
+                    </p>
+                    <p className="text-[13px] text-[var(--color-muted)]">{row.text}</p>
+                    <div className="justify-self-start sm:justify-self-end">
+                      <EvidencePill mark={row.mark} />
                     </div>
-                    <p className="text-sm">{row.text}</p>
                   </div>
                 ))}
               </div>
-            </section>
-          )}
+            )}
+          </Card>
 
+          {/* Skill Gaps Table */}
           {job.gaps.length > 0 && (
-            <section className="bg-[var(--color-paper)] border border-[var(--color-line)] rounded-2xl p-4">
-              <h2 className="font-serif text-lg mb-3">Skill gap for this role</h2>
+            <SectionCard title="Skill gaps">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm border-collapse">
                   <thead>
                     <tr className="border-b border-[var(--color-line)]">
                       {["Skill", "Ask", "Reading", "Detail"].map((h) => (
-                        <th key={h} className="text-left py-2 pr-3 text-xs text-[var(--color-muted)] font-medium">{h}</th>
+                        <th
+                          key={h}
+                          className="text-left py-2 pr-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]"
+                        >
+                          {h}
+                        </th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-[var(--color-line)]/70">
                     {job.gaps.map((g, i) => (
-                      <tr key={i} className="border-b border-[var(--color-line)]">
-                        <td className="py-2 pr-3">{g.skill}</td>
-                        <td className="py-2 pr-3 text-[var(--color-muted)]">{g.ask}</td>
-                        <td className="py-2 pr-3 text-[var(--color-muted)]">{g.reading}</td>
-                        <td className="py-2 text-[var(--color-muted)]">{g.detail}</td>
+                      <tr key={i}>
+                        <td className="py-2.5 pr-3 font-medium text-[var(--color-ink)]">
+                          {g.skill}
+                        </td>
+                        <td className="py-2.5 pr-3 text-[var(--color-muted)]">{g.ask}</td>
+                        <td className="py-2.5 pr-3">
+                          <EvidencePill mark={g.reading} />
+                        </td>
+                        <td className="py-2.5 text-[var(--color-muted)]">{g.detail}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </section>
+            </SectionCard>
           )}
 
+          {/* Untrusted Full JD Viewer */}
           {job.jd_text && (
-            <section className="bg-[var(--color-paper)] border border-[var(--color-line)] rounded-2xl p-4">
-              <h2 className="font-serif text-lg mb-2">Description</h2>
-              <p className="text-sm whitespace-pre-wrap leading-relaxed">{job.jd_text}</p>
-              {job.source_url && (
-                <a
-                  href={job.source_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-[var(--color-green)] mt-3 inline-block break-all"
-                >
-                  {job.source_url}
-                </a>
-              )}
-            </section>
+            <SectionCard
+              title="Full job description"
+              action={
+                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--color-amber)]">
+                  <ShieldAlert className="w-3.5 h-3.5" />
+                  Untrusted reference text · never auto-fetched
+                </span>
+              }
+            >
+              <div className="rounded-lg bg-[var(--color-gray-soft)] border border-[var(--color-line)] p-4 max-h-96 overflow-y-auto">
+                <p className="text-sm text-[var(--color-ink)] whitespace-pre-wrap leading-relaxed">
+                  {job.jd_text}
+                </p>
+              </div>
+            </SectionCard>
           )}
         </div>
 
-        {/* Sidebar */}
-        <aside className="space-y-3">
-          <section className="bg-[var(--color-paper)] border border-[var(--color-line)] rounded-2xl p-4">
-            {job.score != null ? (
-              <>
-                <span className="font-serif text-[3rem] leading-none">{job.score}</span>
-                <span className="block text-xs text-[var(--color-muted)] uppercase tracking-wide mb-2">Guidance</span>
-              </>
-            ) : (
-              <span className="font-serif text-[3rem] leading-none text-[var(--color-muted)]">—</span>
-            )}
-            <div className="space-y-2 mt-1">
-              <MetaRow label="Deadline" value={job.deadline_note ?? job.deadline ?? "Not stated"} />
-              <MetaRow label="Stipend" value={job.stipend ?? "Not stated"} />
+        {/* Sidebar: Key Facts + Pipeline Controls */}
+        <aside className="space-y-5">
+          <Card className="p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-muted)] mb-3">
+              Listing facts
+            </p>
+            <dl className="space-y-2 text-sm">
+              <FactRow label="Deadline" value={job.deadline_note ?? job.deadline ?? "Not stated"} />
+              <FactRow label="Stipend" value={job.stipend ?? "Not stated"} />
+              <FactRow label="Family" value={job.family} />
+              <FactRow label="Level" value={job.level_label ?? job.level} />
               {job.applicant_metric_text && (
-                <MetaRow label="Applicants" value={job.applicant_metric_text} />
+                <FactRow label="Applicants" value={job.applicant_metric_text} />
               )}
-            </div>
-          </section>
+            </dl>
+          </Card>
 
-          {/* Pipeline — only render controls once application state is known */}
-          <section className="bg-[var(--color-paper)] border border-[var(--color-line)] rounded-2xl p-4">
-            <h2 className="font-serif text-lg mb-3">Pipeline</h2>
+          <SectionCard eyebrow="Pipeline controls" title="Application & notes">
             {appLoading ? (
               <p className="text-xs text-[var(--color-muted)]">Loading…</p>
             ) : application ? (
               <PipelineControls
                 application={application}
+                saving={updateApp.isPending}
                 onUpdate={(data) => updateApp.mutate(data)}
                 onRemove={() => removeTracking.mutate()}
               />
             ) : (
               <div>
-                <button
-                  onClick={() => trackJob.mutate()}
+                <Button
+                  variant="primary"
+                  className="w-full"
                   disabled={trackJob.isPending}
-                  className="bg-[var(--color-green)] text-[#f7f4ee] text-sm rounded-full px-5 py-2 w-full disabled:opacity-60"
+                  onClick={() => trackJob.mutate()}
                 >
-                  Track this listing
-                </button>
-                <p className="text-xs text-[var(--color-muted)] mt-2">
-                  Creates a Saved entry. Nothing is sent to the employer.
+                  {trackJob.isPending ? "Saving…" : "Track this listing"}
+                </Button>
+                <p className="text-xs text-[var(--color-muted)] mt-2.5">
+                  Creates a Saved entry locally. Nothing is ever sent to an employer.
                 </p>
               </div>
             )}
-          </section>
-
-          {application && (
-            <section className="bg-[var(--color-paper)] border border-[var(--color-line)] rounded-2xl p-4">
-              <h2 className="font-serif text-lg mb-2">Your rating</h2>
-              <div className="flex gap-1" role="radiogroup" aria-label="Personal rating">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <motion.button
-                    key={n}
-                    whileTap={{ scale: 0.88 }}
-                    aria-pressed={application.rating_stars === n}
-                    onClick={() => updateApp.mutate({ rating_stars: n })}
-                    className={`w-9 h-9 rounded-lg border text-sm transition-colors ${
-                      application.rating_stars === n
-                        ? "bg-[var(--color-green-soft)] border-[var(--color-green)] text-[var(--color-green)]"
-                        : "border-[var(--color-line)] hover:border-[#cfc3b2]"
-                    }`}
-                  >
-                    {n}
-                  </motion.button>
-                ))}
-              </div>
-              <p className="text-xs text-[var(--color-muted)] mt-2">
-                Stored here. The guidance score does not change.
-              </p>
-            </section>
-          )}
+          </SectionCard>
         </aside>
       </div>
     </div>
   );
 }
 
-// ── Pipeline controls extracted so they only mount when application is loaded ──
-
-function PipelineControls({
-  application,
-  onUpdate,
-  onRemove,
-}: {
-  application: { id: number; status: string; follow_up_date: string | null; note: string | null };
-  onUpdate: (data: ApplicationUpdate) => void;
-  onRemove: () => void;
-}) {
-  // Local state mirrors the DB values so inputs feel instant (optimistic UX)
-  const [note, setNote] = useState(application.note ?? "");
-  const [followUp, setFollowUp] = useState(application.follow_up_date ?? "");
-
-  // Keep local state in sync when DB data changes (e.g. after restart)
-  const prevStatus = application.status;
-
+function FactRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="space-y-2">
-      <label className="block text-xs text-[var(--color-muted)] mb-1">Stage</label>
-      <select
-        className="w-full bg-white border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm"
-        value={application.status}
-        onChange={(e) => onUpdate({ status: e.target.value })}
-      >
-        {STAGES.map((s) => (
-          <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
-        ))}
-      </select>
-
-      <label className="block text-xs text-[var(--color-muted)] mt-2 mb-1">Follow-up date</label>
-      <input
-        type="date"
-        className="w-full bg-white border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm"
-        value={followUp}
-        onChange={(e) => {
-          setFollowUp(e.target.value);
-          onUpdate({ follow_up_date: e.target.value || undefined });
-        }}
-      />
-
-      <label className="block text-xs text-[var(--color-muted)] mt-2 mb-1">Note</label>
-      <textarea
-        className="w-full bg-white border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm resize-none"
-        rows={3}
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        onBlur={() => onUpdate({ note })}
-        placeholder="Notes about this application…"
-      />
-
-      <button
-        onClick={onRemove}
-        className="text-xs text-[var(--color-muted)] hover:text-[var(--color-ink)] mt-1 block"
-      >
-        Remove from pipeline
-      </button>
-      <p className="text-xs text-[var(--color-muted)]">Nothing is submitted to an employer.</p>
+    <div className="flex justify-between gap-3 py-1 border-b border-[var(--color-line)]/50 last:border-0">
+      <dt className="text-xs text-[var(--color-muted)]">{label}</dt>
+      <dd className="text-xs font-medium text-[var(--color-ink)] text-right">{value}</dd>
     </div>
   );
 }
 
-// ── Edit form ──────────────────────────────────────────────────────────────────
+function PipelineControls({
+  application,
+  saving,
+  onUpdate,
+  onRemove,
+}: {
+  application: {
+    id: number;
+    status: string;
+    follow_up_date: string | null;
+    note: string | null;
+    rating_stars: number | null;
+    rating_reason: string | null;
+  };
+  saving: boolean;
+  onUpdate: (data: ApplicationUpdate) => void;
+  onRemove: () => void;
+}) {
+  const [note, setNote] = useState(application.note ?? "");
+  const [followUp, setFollowUp] = useState(application.follow_up_date ?? "");
+  const [ratingReason, setRatingReason] = useState(application.rating_reason ?? "");
+
+  return (
+    <div className="space-y-3">
+      <div>
+        <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1">
+          Stage
+        </label>
+        <select
+          className="w-full bg-[var(--color-paper)] border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm"
+          value={application.status}
+          onChange={(e) => onUpdate({ status: e.target.value })}
+        >
+          {STAGES.map((s) => (
+            <option key={s} value={s}>
+              {s.charAt(0).toUpperCase() + s.slice(1)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1">
+          Follow-up date
+        </label>
+        <input
+          type="date"
+          className="w-full bg-[var(--color-paper)] border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm"
+          value={followUp}
+          onChange={(e) => setFollowUp(e.target.value)}
+        />
+      </div>
+
+      <div>
+        <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1">
+          Note
+        </label>
+        <textarea
+          className="w-full min-h-20 bg-[var(--color-paper)] border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm resize-y"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Interview prep, referral contact, cover note…"
+        />
+      </div>
+
+      <div>
+        <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1">
+          Personal rating
+        </label>
+        <StarRating
+          value={application.rating_stars}
+          onChange={(stars) => onUpdate({ rating_stars: stars })}
+        />
+        <input
+          type="text"
+          className="w-full mt-2 bg-[var(--color-paper)] border border-[var(--color-line)] rounded-lg px-3 py-1.5 text-xs"
+          value={ratingReason}
+          onChange={(e) => setRatingReason(e.target.value)}
+          placeholder="Why this rating? (stored locally)"
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-2 pt-2">
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={saving}
+          onClick={() =>
+            onUpdate({
+              follow_up_date: followUp || undefined,
+              note: note || undefined,
+              rating_reason: ratingReason || undefined,
+            })
+          }
+        >
+          {saving ? "Saving…" : "Save pipeline update"}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={onRemove}>
+          Untrack
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 function EditForm({
   job,
   onSave,
   saving,
 }: {
-  job: { company: string; title: string; location: string | null; source_url: string | null; deadline: string | null; stipend: string | null; jd_text: string | null };
+  job: Job;
   onSave: (data: Partial<JobCreate>) => void;
   saving: boolean;
 }) {
-  const [form, setForm] = useState({
-    company: job.company,
-    title: job.title,
-    location: job.location ?? "",
-    source_url: job.source_url ?? "",
-    deadline: job.deadline ?? "",
-    stipend: job.stipend ?? "",
-    jd_text: job.jd_text ?? "",
-  });
+  const [company, setCompany] = useState(job.company);
+  const [title, setTitle] = useState(job.title);
+  const [location, setLocation] = useState(job.location ?? "");
+  const [deadline, setDeadline] = useState(job.deadline ?? "");
+  const [stipend, setStipend] = useState(job.stipend ?? "");
+  const [sourceUrl, setSourceUrl] = useState(job.source_url ?? "");
 
   return (
-    <div className="bg-[var(--color-paper)] border border-[var(--color-line)] rounded-2xl p-4 mb-4 space-y-3">
-      <h2 className="font-serif text-lg">Edit listing</h2>
-      <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-        <EField label="Company" value={form.company} onChange={(v) => setForm((f) => ({ ...f, company: v }))} />
-        <EField label="Title" value={form.title} onChange={(v) => setForm((f) => ({ ...f, title: v }))} />
-        <EField label="Location" value={form.location} onChange={(v) => setForm((f) => ({ ...f, location: v }))} />
-        <EField label="Source URL" value={form.source_url} onChange={(v) => setForm((f) => ({ ...f, source_url: v }))} />
-        <EField label="Deadline (YYYY-MM-DD)" value={form.deadline} onChange={(v) => setForm((f) => ({ ...f, deadline: v }))} />
-        <EField label="Stipend" value={form.stipend} onChange={(v) => setForm((f) => ({ ...f, stipend: v }))} />
+    <Card className="p-5 space-y-3">
+      <h3 className="font-serif text-lg text-[var(--color-ink)]">Edit listing</h3>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <EditField label="Company" value={company} onChange={setCompany} />
+        <EditField label="Title" value={title} onChange={setTitle} />
+        <EditField label="Location" value={location} onChange={setLocation} />
+        <EditField label="Deadline" value={deadline} onChange={setDeadline} type="date" />
+        <EditField label="Stipend" value={stipend} onChange={setStipend} />
+        <EditField label="Source URL" value={sourceUrl} onChange={setSourceUrl} />
       </div>
-      <div>
-        <label className="block text-xs text-[var(--color-muted)] mb-1">Description</label>
-        <textarea
-          className="w-full min-h-32 bg-white border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm resize-y"
-          value={form.jd_text}
-          onChange={(e) => setForm((f) => ({ ...f, jd_text: e.target.value }))}
-        />
+      <div className="flex justify-end">
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={saving}
+          onClick={() =>
+            onSave({
+              company,
+              title,
+              location: location || undefined,
+              deadline: deadline || undefined,
+              stipend: stipend || undefined,
+              source_url: sourceUrl || undefined,
+            })
+          }
+        >
+          {saving ? "Saving…" : "Save changes"}
+        </Button>
       </div>
-      <button
-        onClick={() => onSave(form)}
-        disabled={saving}
-        className="bg-[var(--color-green)] text-[#f7f4ee] text-sm rounded-full px-5 py-2 disabled:opacity-60"
-      >
-        {saving ? "Saving…" : "Save changes"}
-      </button>
-    </div>
+    </Card>
   );
 }
 
-function EField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function EditField({
+  label,
+  value,
+  onChange,
+  type = "text",
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  type?: string;
+}) {
   return (
     <div>
-      <label className="block text-xs text-[var(--color-muted)] mb-1">{label}</label>
+      <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1">
+        {label}
+      </label>
       <input
-        type="text"
-        className="w-full bg-white border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm"
+        type={type}
+        className="w-full bg-[var(--color-paper)] border border-[var(--color-line)] rounded-lg px-3 py-2 text-sm"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
   );
-}
-
-function MetaRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-[var(--color-muted)]">{label}</p>
-      <p className="text-sm">{value}</p>
-    </div>
-  );
-}
-
-function markClass(mark: string): string {
-  const m = mark.toLowerCase();
-  if (m.includes("need") || m.includes("not scored")) return "bg-[var(--color-amber-soft)] text-[var(--color-amber)] border-[#e4d2ae]";
-  if (m.includes("weak") || m.includes("mismatch")) return "bg-[var(--color-gray-soft)] border-[var(--color-line)]";
-  if (m.includes("partial") || m.includes("course")) return "bg-white border-[var(--color-line)]";
-  return "bg-[var(--color-green-soft)] text-[var(--color-green)] border-[#c9ddd2]";
 }
