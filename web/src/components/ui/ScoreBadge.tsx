@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import { animate } from "animejs";
+
 export function ScoreBadge({
   score,
   size = "md",
@@ -5,6 +8,28 @@ export function ScoreBadge({
   score: number | null;
   size?: "sm" | "md" | "lg";
 }) {
+  const [displayScore, setDisplayScore] = useState(score ?? 0);
+
+  useEffect(() => {
+    if (score == null) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDisplayScore(score);
+      return;
+    }
+
+    const counter = { val: 0 };
+    const anim = animate(counter, {
+      val: score,
+      duration: 500,
+      ease: "outExpo",
+      onUpdate: () => setDisplayScore(Math.round(counter.val)),
+    });
+
+    return () => {
+      anim.pause();
+    };
+  }, [score]);
+
   if (score == null) {
     return (
       <span className="inline-flex items-center justify-center rounded-lg bg-[var(--color-gray-soft)] text-[var(--color-muted)] font-mono text-[11px] px-2.5 py-1.5 shrink-0">
@@ -16,7 +41,7 @@ export function ScoreBadge({
   if (size === "sm") {
     return (
       <span className="inline-flex items-center justify-center rounded-full bg-[var(--color-green-soft)] text-[var(--color-green)] font-mono text-xs font-medium px-2 py-0.5 tabular-nums shrink-0">
-        {score}
+        {displayScore}
       </span>
     );
   }
@@ -29,7 +54,7 @@ export function ScoreBadge({
       className={`${dim} rounded-xl bg-[var(--color-green-soft)] text-[var(--color-green)] flex flex-col items-center justify-center shrink-0 tabular-nums`}
       title="Guidance match score (0–100) — not a hiring probability"
     >
-      <span className={`font-serif ${numCls} leading-none`}>{score}</span>
+      <span className={`font-serif ${numCls} leading-none`}>{displayScore}</span>
       <span className="text-[9px] font-semibold uppercase tracking-[0.08em] mt-1">
         Match
       </span>

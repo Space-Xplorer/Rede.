@@ -98,7 +98,7 @@ export default function TopNav() {
         </div>
 
         {/* Center sculptural notch (200px wide, dips to 68px) */}
-        <div className="relative w-[176px] sm:w-[200px] h-[68px] shrink-0 flex items-start justify-center">
+        <div className="relative w-[176px] sm:w-[200px] h-[68px] shrink-0 flex items-center justify-center pt-2">
           <svg
             viewBox="0 0 200 68"
             className="absolute inset-0 w-full h-full pointer-events-none"
@@ -117,16 +117,12 @@ export default function TopNav() {
           </svg>
           <NavLink
             to="/today"
-            title="Rede. — Personal career workspace"
-            className="relative z-10 mt-3 inline-flex items-center gap-1.5 no-underline text-[var(--color-ink)] hover:opacity-85 transition-opacity"
+            title="Rede."
+            className="relative z-10 inline-flex items-center justify-center no-underline text-[var(--color-ink)] hover:opacity-80 transition-opacity"
           >
-            <span className="font-serif text-[25px] leading-none tracking-[-0.02em]">
+            <span className="font-serif text-[26px] leading-none tracking-[-0.02em]">
               Rede.
             </span>
-            <span
-              className="w-1.5 h-1.5 rounded-full bg-[var(--color-green)] mt-1"
-              title="Local · no network"
-            />
           </NavLink>
         </div>
 
@@ -184,15 +180,6 @@ export default function TopNav() {
             </AnimatePresence>
           </div>
 
-          {/* Local status pill (desktop/tablet) */}
-          <span
-            className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-[var(--color-gray-soft)] px-2.5 py-1 font-mono text-[11px] text-[var(--color-muted)] ml-auto shrink-0"
-            title="Your data stays on this machine. No account, no auto-fetching."
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-horizon-mid)]" />
-            Local
-          </span>
-
           {/* Mobile menu trigger */}
           <button
             type="button"
@@ -239,7 +226,6 @@ export default function TopNav() {
             </nav>
             <div className="px-4 pb-3 pt-1 border-t border-[var(--color-line)] flex items-center justify-between text-xs text-[var(--color-muted)]">
               <span>Personal career workspace</span>
-              <span className="font-mono">Local · no network</span>
             </div>
           </motion.div>
         )}

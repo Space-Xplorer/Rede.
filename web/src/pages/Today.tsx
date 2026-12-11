@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, Sparkles } from "lucide-react";
+import { Check } from "lucide-react";
 import { tasksApi, applicationsApi, jobsApi } from "@/lib/api";
 import {
   Button,
@@ -101,17 +101,6 @@ export default function TodayPage() {
         eyebrow={formattedDateHeading()}
         title="Good morning."
         subtitle={`Calm focus for ${today}: ${todayTasks.length} scheduled task${todayTasks.length === 1 ? "" : "s"}, ${followUps.length} follow-up${followUps.length === 1 ? "" : "s"}, ${topJobs.length} top match${topJobs.length === 1 ? "" : "es"}.`}
-        actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled
-            title="On-demand day-planning assistant (V1+)"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[var(--color-green)]" />
-            Plan my day (V1+)
-          </Button>
-        }
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.65fr_1fr] gap-5 items-start">
