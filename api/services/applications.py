@@ -19,6 +19,7 @@ async def get_application_by_job(db: AsyncSession, job_id: int) -> Application |
 async def list_applications(db: AsyncSession) -> list[Application]:
     result = await db.execute(
         select(Application)
+        .join(Application.job)
         .options(selectinload(Application.job))
         .order_by(Application.updated_at.desc())
     )
@@ -36,6 +37,10 @@ async def upsert_application(
             existing.follow_up_date = data.follow_up_date
         if data.note is not None:
             existing.note = data.note
+        if data.rating_stars is not None:
+            existing.rating_stars = data.rating_stars
+        if data.rating_reason is not None:
+            existing.rating_reason = data.rating_reason
         return existing
 
     app = Application(
@@ -43,6 +48,8 @@ async def upsert_application(
         status=data.status.value,
         follow_up_date=data.follow_up_date,
         note=data.note,
+        rating_stars=data.rating_stars,
+        rating_reason=data.rating_reason,
     )
     db.add(app)
     await db.flush()

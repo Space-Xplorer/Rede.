@@ -69,9 +69,10 @@ class Job(Base):
     )
     eligibility_label: Mapped[str | None] = mapped_column(String(100))
 
-    # Deadline
+    # Deadline & posting recency
     deadline: Mapped[str | None] = mapped_column(String(10))  # ISO date YYYY-MM-DD
     deadline_note: Mapped[str | None] = mapped_column(Text)
+    posted_at: Mapped[str | None] = mapped_column(String(32))  # ISO timestamp/date
 
     # Stipend / compensation
     stipend: Mapped[str | None] = mapped_column(String(255))

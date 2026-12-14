@@ -36,11 +36,31 @@ class Settings(BaseSettings):
     # MCP
     mcp_enabled: bool = True
 
-    @field_validator("cors_origins", mode="before")
+    # Collectors — Adzuna
+    adzuna_app_id: str = ""
+    adzuna_app_key: str = ""
+    adzuna_country: str = "in"
+    adzuna_queries: Annotated[list[str], NoDecode] = [
+        "software engineer intern",
+        "ai machine learning intern",
+        "python developer intern",
+    ]
+    adzuna_results_per_page: int = 20
+
+    # LLM — Groq (free-tier safe: bundled batching + score threshold)
+    groq_api_key: str = ""
+    groq_primary_model: str = "openai/gpt-oss-120b"
+    groq_fallback_model: str = "openai/gpt-oss-20b"
+    groq_tertiary_model: str = "qwen/qwen3.8-27b"
+    groq_batch_size: int = 10
+    groq_explain_min_score: int = 55
+    groq_max_explain_per_run: int = 40
+
+    @field_validator("cors_origins", "adzuna_queries", mode="before")
     @classmethod
     def split_cors(cls, v: str | list[str]) -> list[str]:
         if isinstance(v, str):
-            return [origin.strip() for origin in v.split(",")]
+            return [origin.strip() for origin in v.split(",") if origin.strip()]
         return v
 
     @property

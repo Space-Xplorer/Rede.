@@ -11,6 +11,8 @@ class ApplicationCreate(BaseModel):
     status: ApplicationStatus = ApplicationStatus.saved
     follow_up_date: str | None = None
     note: str | None = None
+    rating_stars: int | None = Field(None, ge=1, le=5)
+    rating_reason: str | None = None
 
     @field_validator("follow_up_date")
     @classmethod

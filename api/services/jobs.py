@@ -1,10 +1,13 @@
 """Job service — business logic for creating, reading, and updating jobs."""
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.models.application import Application
 from api.models.job import Job
+from api.models.task import Task
 from api.schemas.job import JobCreate, JobUpdate
+from collectors.normalise import extract_salary
 
 
 async def list_jobs(
@@ -41,7 +44,8 @@ async def create_job(db: AsyncSession, data: JobCreate) -> Job:
         jd_text=data.jd_text,
         deadline=data.deadline,
         deadline_note=data.deadline_note,
-        stipend=data.stipend,
+        posted_at=data.posted_at,
+        stipend=data.stipend or extract_salary(data.jd_text),
         eligibility=data.eligibility.value,
         eligibility_label=data.eligibility_label,
         is_pasted=True,
@@ -67,3 +71,22 @@ async def delete_job(db: AsyncSession, job_id: int) -> bool:
     await db.delete(job)
     await db.flush()
     return True
+
+
+async def delete_untracked_fetched_jobs(db: AsyncSession) -> int:
+    """
+    Delete untracked fetched jobs (is_pasted=False, is_demo=False) that are not
+    referenced by any Application or Task. Returns the deleted row count.
+    """
+    protected_app_ids = select(Application.job_id)
+    protected_task_ids = select(Task.job_id).where(Task.job_id.is_not(None))
+    res = await db.execute(
+        delete(Job).where(
+            Job.is_pasted == False,  # noqa: E712
+            Job.is_demo == False,  # noqa: E712
+            Job.id.not_in(protected_app_ids),
+            Job.id.not_in(protected_task_ids),
+        )
+    )
+    await db.flush()
+    return int(getattr(res, "rowcount", 0) or 0)

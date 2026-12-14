@@ -4,14 +4,16 @@
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { RefreshCw, Plus, Search } from "lucide-react";
-import { jobsApi, pipelineApi, type JobCreate } from "@/lib/api";
+import { RefreshCw, Plus, Search, Building2, List, ChevronDown, ChevronUp } from "lucide-react";
+import { jobsApi, pipelineApi, profileApi, type JobCreate, type JobListItem } from "@/lib/api";
 import {
   Button,
   Card,
   EmptyState,
   JobCard,
   PageHeader,
+  Pill,
+  ScoreBadge,
   SelectMenu,
 } from "@/components/ui";
 
@@ -41,7 +43,20 @@ export default function OpportunitiesPage() {
   const [search, setSearch] = useState("");
   const [familyFilter, setFamilyFilter] = useState("all");
   const [eligFilter, setEligFilter] = useState("all");
-  const [sortBy, setSortBy] = useState<"score" | "deadline" | "recent">("score");
+  const [sortBy, setSortBy] = useState<"score" | "recency" | "deadline" | "recent">("score");
+  const [viewMode, setViewMode] = useState<"grouped" | "individual">("grouped");
+
+  const { data: profileData } = useQuery({
+    queryKey: ["profile"],
+    queryFn: () => profileApi.get(),
+  });
+  const preferredSet = useMemo(
+    () =>
+      new Set(
+        (profileData?.profile.scoring.preferred_companies ?? []).map((c) => c.toLowerCase())
+      ),
+    [profileData]
+  );
 
   const { data: jobs = [], isLoading } = useQuery({
     queryKey: ["jobs"],
@@ -63,7 +78,12 @@ export default function OpportunitiesPage() {
     onSuccess: (res) => {
       setRefreshErr(null);
       const added = res.added ?? res.fetched ?? 0;
-      setRefreshMsg(`Pipeline refreshed · ${added} listing${added === 1 ? "" : "s"} processed.`);
+      const pruned = res.pruned ?? 0;
+      setRefreshMsg(
+        `Pipeline refreshed · ${added} live listing${added === 1 ? "" : "s"} loaded${
+          pruned > 0 ? ` (${pruned} stale untracked pruned)` : ""
+        }.`
+      );
       qc.invalidateQueries({ queryKey: ["jobs"] });
     },
     onError: () => {
@@ -107,6 +127,9 @@ export default function OpportunitiesPage() {
         return true;
       })
       .sort((a, b) => {
+        if (sortBy === "recency") {
+          return (b.posted_at ?? "").localeCompare(a.posted_at ?? "");
+        }
         if (sortBy === "deadline") {
           return (a.deadline ?? "9999-99-99").localeCompare(b.deadline ?? "9999-99-99");
         }
@@ -116,6 +139,29 @@ export default function OpportunitiesPage() {
         return (b.score ?? -1) - (a.score ?? -1);
       });
   }, [jobs, search, familyFilter, eligFilter, sortBy]);
+
+  const companyGroups = useMemo(() => {
+    const map = new Map<string, { company: string; jobs: JobListItem[] }>();
+    for (const j of filtered) {
+      const key = j.company.trim().toLowerCase();
+      const existing = map.get(key);
+      if (existing) {
+        existing.jobs.push(j);
+      } else {
+        map.set(key, { company: j.company, jobs: [j] });
+      }
+    }
+    const groups = Array.from(map.values());
+    groups.sort((a, b) => {
+      const aPref = preferredSet.has(a.company.toLowerCase()) ? 1 : 0;
+      const bPref = preferredSet.has(b.company.toLowerCase()) ? 1 : 0;
+      if (aPref !== bPref) return bPref - aPref;
+      const aTop = Math.max(...a.jobs.map((j) => j.score ?? -1));
+      const bTop = Math.max(...b.jobs.map((j) => j.score ?? -1));
+      return bTop - aTop;
+    });
+    return groups;
+  }, [filtered, preferredSet]);
 
   return (
     <div>
@@ -349,11 +395,39 @@ export default function OpportunitiesPage() {
             value={sortBy}
             options={[
               { value: "score", label: "Sort: Score ↓" },
+              { value: "recency", label: "Sort: Newest posted ↓" },
               { value: "deadline", label: "Sort: Deadline" },
-              { value: "recent", label: "Sort: Recent" },
+              { value: "recent", label: "Sort: Recently added" },
             ]}
-            onChange={(v) => setSortBy(v as "score" | "deadline" | "recent")}
+            onChange={(v) => setSortBy(v as "score" | "recency" | "deadline" | "recent")}
           />
+
+          <div className="inline-flex rounded-lg border border-[var(--color-line)] bg-[var(--color-bg)] p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("grouped")}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs transition-colors ${
+                viewMode === "grouped"
+                  ? "bg-[var(--color-paper)] text-[var(--color-ink)] font-medium shadow-xs"
+                  : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              By company
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("individual")}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs transition-colors ${
+                viewMode === "individual"
+                  ? "bg-[var(--color-paper)] text-[var(--color-ink)] font-medium shadow-xs"
+                  : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              Individual
+            </button>
+          </div>
         </div>
       </Card>
 
@@ -365,6 +439,17 @@ export default function OpportunitiesPage() {
           title="No matching opportunities"
           description="Try clearing your filters, pasting a job description, or refreshing the pipeline."
         />
+      ) : viewMode === "grouped" ? (
+        <div className="space-y-4">
+          {companyGroups.map((group) => (
+            <CompanyGroupCard
+              key={group.company.toLowerCase()}
+              company={group.company}
+              jobs={group.jobs}
+              isPreferred={preferredSet.has(group.company.toLowerCase())}
+            />
+          ))}
+        </div>
       ) : (
         <ul className="space-y-3">
           <AnimatePresence initial={false}>
@@ -384,6 +469,71 @@ export default function OpportunitiesPage() {
         </ul>
       )}
     </div>
+  );
+}
+
+function CompanyGroupCard({
+  company,
+  jobs,
+  isPreferred,
+}: {
+  company: string;
+  jobs: JobListItem[];
+  isPreferred: boolean;
+}) {
+  const [expanded, setExpanded] = useState(jobs.length <= 2);
+  const topScore = Math.max(...jobs.map((j) => j.score ?? -1));
+  const preview = expanded ? jobs : jobs.slice(0, 2);
+
+  return (
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <ScoreBadge score={topScore >= 0 ? topScore : null} />
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="font-serif text-xl text-[var(--color-ink)] truncate">
+                {company}
+              </h2>
+              {isPreferred && <Pill tone="accent">Preferred</Pill>}
+              <Pill tone="neutral" mono>
+                {jobs.length} role{jobs.length === 1 ? "" : "s"}
+              </Pill>
+            </div>
+            <p className="text-xs text-[var(--color-muted)] mt-0.5 truncate">
+              {[...new Set(jobs.map((j) => j.location).filter(Boolean))].slice(0, 3).join(" · ") ||
+                "Location varies"}
+            </p>
+          </div>
+        </div>
+
+        {jobs.length > 2 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setExpanded((e) => !e)}
+          >
+            {expanded ? (
+              <>
+                <ChevronUp className="w-4 h-4" /> Collapse
+              </>
+            ) : (
+              <>
+                <ChevronDown className="w-4 h-4" /> Show all {jobs.length}
+              </>
+            )}
+          </Button>
+        )}
+      </div>
+
+      <ul className="space-y-2.5">
+        {preview.map((job) => (
+          <li key={job.id}>
+            <JobCard job={job} />
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

@@ -1,0 +1,24 @@
+# Deterministic Base Scorer configuration (MAT-01)
+# Weights across the four dimensions must sum to 100.
+
+weights:
+  experience_band: 30
+  skill_evidence: 35
+  career_direction: 20
+  eligibility: 15
+
+experience_penalties:
+  # Penalty fraction applied to experience_band when role seniority exceeds fresher/intern
+  intern_or_fresher: 0.0
+  junior_0_2_years: 0.25
+  mid_3_4_years: 0.65
+  senior_5_plus_years: 1.0
+
+direction:
+  excluded_domain_penalty: 0.85
+  matching_domain_bonus: 1.0
+  neutral_ratio: 0.5
+
+thresholds:
+  strong_match: 75
+  partial_match: 50

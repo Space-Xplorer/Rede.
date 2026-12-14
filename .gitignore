@@ -22,10 +22,11 @@ build/
 htmlcov/
 .coverage
 
-# ── Database (real data lives here — never commit) ────────────────────────────
+# ── Database & runtime caches (real data lives here — never commit) ───────────
 data/*.db
 data/*.db-shm
 data/*.db-wal
+data/*_cache.json
 
 # ── Profile (personal data — never commit, example is committed) ──────────────
 profile.yaml

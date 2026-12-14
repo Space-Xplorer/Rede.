@@ -5,25 +5,12 @@ import OpportunitiesPage from "@/pages/Opportunities";
 import JobDetailPage from "@/pages/JobDetail";
 import ApplicationsPage from "@/pages/Applications";
 import TasksPage from "@/pages/Tasks";
-import { Card, PageHeader } from "@/components/ui";
-
-const Placeholder = ({
-  name,
-  subtitle,
-}: {
-  name: string;
-  subtitle: string;
-}) => (
-  <div>
-    <PageHeader eyebrow="Post-V1 · Planned" title={name} subtitle={subtitle} />
-    <Card className="p-8 text-center">
-      <p className="text-sm text-[var(--color-muted)] max-w-md mx-auto">
-        This workspace screen is part of the Rede. v2 architecture and will be
-        activated in a post-V1 milestone.
-      </p>
-    </Card>
-  </div>
-);
+import HabitsPage from "@/pages/Habits";
+import SkillsPage from "@/pages/Skills";
+import NewsPage from "@/pages/News";
+import CalendarPage from "@/pages/Calendar";
+import ProfilePage from "@/pages/Profile";
+import SettingsPage from "@/pages/Settings";
 
 export default function App() {
   return (
@@ -35,60 +22,12 @@ export default function App() {
         <Route path="opportunities/:id" element={<JobDetailPage />} />
         <Route path="applications" element={<ApplicationsPage />} />
         <Route path="tasks" element={<TasksPage />} />
-        <Route
-          path="habits"
-          element={
-            <Placeholder
-              name="Habits"
-              subtitle="Weekly tracking grid (Done, Missed, Paused, Open) and calm streaks."
-            />
-          }
-        />
-        <Route
-          path="skills"
-          element={
-            <Placeholder
-              name="Skills"
-              subtitle="Skill evidence overview and upskilling goals linked to Tasks."
-            />
-          }
-        />
-        <Route
-          path="news"
-          element={
-            <Placeholder
-              name="News"
-              subtitle="Bounded career reading cards and on-demand Daily Digest."
-            />
-          }
-        />
-        <Route
-          path="calendar"
-          element={
-            <Placeholder
-              name="Calendar"
-              subtitle="Task scheduled_for dates and application follow_up_date reminders."
-            />
-          }
-        />
-        <Route
-          path="profile"
-          element={
-            <Placeholder
-              name="Profile"
-              subtitle="Structured view of profile.yaml (education, skills, projects, targets)."
-            />
-          }
-        />
-        <Route
-          path="settings"
-          element={
-            <Placeholder
-              name="Settings"
-              subtitle="Source status (Adzuna), LLM status (Groq), JSON export, and demo controls."
-            />
-          }
-        />
+        <Route path="habits" element={<HabitsPage />} />
+        <Route path="skills" element={<SkillsPage />} />
+        <Route path="news" element={<NewsPage />} />
+        <Route path="calendar" element={<CalendarPage />} />
+        <Route path="profile" element={<ProfilePage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Route>
     </Routes>

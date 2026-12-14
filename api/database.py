@@ -7,6 +7,7 @@ SQLite in development, Postgres-compatible in production (swap DATABASE_URL).
 from collections.abc import AsyncGenerator
 from pathlib import Path
 
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -30,11 +31,18 @@ def _make_engine():
         # Allow SQLite to be used across threads (FastAPI runs tasks in a thread pool)
         connect_args["check_same_thread"] = False
 
-    return create_async_engine(
+    eng = create_async_engine(
         settings.database_url,
         echo=settings.is_development,
         connect_args=connect_args,
     )
+    if settings.is_sqlite:
+        @event.listens_for(eng.sync_engine, "connect")
+        def _set_sqlite_pragma(dbapi_connection, _connection_record):
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
+    return eng
 
 
 engine = _make_engine()

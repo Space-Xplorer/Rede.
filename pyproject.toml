@@ -24,6 +24,9 @@ dependencies = [
     "mcp>=1.12.0,<2.0.0",
     # HTTP client (collectors will use this)
     "httpx>=0.27.0",
+    # Agentic pipeline & LLM
+    "langgraph>=0.2.0",
+    "groq>=0.11.0",
     # Utilities
     "python-dotenv>=1.0.0",
     "pyyaml>=6.0.0",
@@ -60,4 +63,4 @@ strict = false
 ignore_missing_imports = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["api"]
+packages = ["api", "collectors", "scorer", "llm", "pipeline", "agent"]

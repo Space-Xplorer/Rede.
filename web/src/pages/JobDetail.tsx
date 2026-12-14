@@ -49,7 +49,8 @@ export default function JobDetailPage() {
   });
 
   const trackJob = useMutation({
-    mutationFn: () => applicationsApi.upsert({ job_id: jobId, status: "saved" }),
+    mutationFn: (extra?: { rating_stars?: number; rating_reason?: string }) =>
+      applicationsApi.upsert({ job_id: jobId, status: "saved", ...extra }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["applications", "job", jobId] });
       qc.invalidateQueries({ queryKey: ["applications"] });
@@ -86,6 +87,8 @@ export default function JobDetailPage() {
     mutationFn: () => jobsApi.delete(jobId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["jobs"] });
+      qc.invalidateQueries({ queryKey: ["applications"] });
+      qc.invalidateQueries({ queryKey: ["tasks"] });
       navigate("/opportunities");
     },
   });
@@ -267,6 +270,9 @@ export default function JobDetailPage() {
             </SectionCard>
           )}
 
+          {/* Structured JD Highlights: What you'll do, Minimum & Preferred Qualifications */}
+          {job.jd_text && <StructuredJdCard jdText={job.jd_text} />}
+
           {/* Untrusted Full JD Viewer */}
           {job.jd_text && (
             <SectionCard
@@ -315,18 +321,30 @@ export default function JobDetailPage() {
                 onRemove={() => removeTracking.mutate()}
               />
             ) : (
-              <div>
-                <Button
-                  variant="primary"
-                  className="w-full"
-                  disabled={trackJob.isPending}
-                  onClick={() => trackJob.mutate()}
-                >
-                  {trackJob.isPending ? "Saving…" : "Track this listing"}
-                </Button>
-                <p className="text-xs text-[var(--color-muted)] mt-2.5">
-                  Creates a Saved entry locally. Nothing is ever sent to an employer.
-                </p>
+              <div className="space-y-4">
+                <div>
+                  <Button
+                    variant="primary"
+                    className="w-full"
+                    disabled={trackJob.isPending}
+                    onClick={() => trackJob.mutate(undefined)}
+                  >
+                    {trackJob.isPending ? "Saving…" : "Track this listing"}
+                  </Button>
+                  <p className="text-xs text-[var(--color-muted)] mt-2">
+                    Creates a Saved entry locally. Nothing is ever sent to an employer.
+                  </p>
+                </div>
+
+                <UntrackedReviewBox
+                  saving={trackJob.isPending}
+                  onSaveReview={(stars, reason) =>
+                    trackJob.mutate({
+                      rating_stars: stars ?? undefined,
+                      rating_reason: reason || undefined,
+                    })
+                  }
+                />
               </div>
             )}
           </SectionCard>
@@ -336,11 +354,148 @@ export default function JobDetailPage() {
   );
 }
 
+function parseJdSections(jdText: string): {
+  whatYouDo: string[];
+  minQuals: string[];
+  prefQuals: string[];
+} {
+  // Normalize inline headings onto their own lines so both newline-rich and flat JDs parse cleanly
+  const normalized = jdText.replace(
+    /\b(What you(?:'ll| will) do|Responsibilities|Key responsibilities|About the role|Minimum qualifications|Basic qualifications|Required qualifications|Requirements|Preferred qualifications|Nice to have|Bonus qualifications|Annual Salary|Compensation)\b\s*:?/gi,
+    "\n### $1\n"
+  );
+
+  const sections = normalized.split("\n### ");
+  const result = {
+    whatYouDo: [] as string[],
+    minQuals: [] as string[],
+    prefQuals: [] as string[],
+  };
+
+  function toItems(body: string): string[] {
+    const rawLines = body
+      .split(/\n|•/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 8);
+    if (rawLines.length > 1) return rawLines.slice(0, 8);
+    // Fallback: split flat prose by sentence boundaries
+    return body
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 15)
+      .slice(0, 6);
+  }
+
+  for (const sec of sections) {
+    const [head = "", ...rest] = sec.split("\n");
+    const h = head.trim().toLowerCase();
+    const body = rest.join("\n").trim();
+    if (!body) continue;
+
+    if (/what you(?:'ll| will) do|responsibilities|about the role/.test(h)) {
+      result.whatYouDo.push(...toItems(body));
+    } else if (/minimum|basic|required|requirements/.test(h)) {
+      result.minQuals.push(...toItems(body));
+    } else if (/preferred|nice to have|bonus/.test(h)) {
+      result.prefQuals.push(...toItems(body));
+    }
+  }
+  return result;
+}
+
+function StructuredJdCard({ jdText }: { jdText: string }) {
+  const { whatYouDo, minQuals, prefQuals } = parseJdSections(jdText);
+  if (whatYouDo.length === 0 && minQuals.length === 0 && prefQuals.length === 0) {
+    return null;
+  }
+
+  return (
+    <SectionCard eyebrow="Role breakdown" title="What you'll do & qualifications">
+      <div className="space-y-4">
+        {whatYouDo.length > 0 && (
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1.5">
+              What you'll do
+            </h3>
+            <ul className="list-disc pl-5 space-y-1 text-sm text-[var(--color-ink)]">
+              {whatYouDo.map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {minQuals.length > 0 && (
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1.5">
+              Minimum qualifications
+            </h3>
+            <ul className="list-disc pl-5 space-y-1 text-sm text-[var(--color-ink)]">
+              {minQuals.map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {prefQuals.length > 0 && (
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1.5">
+              Preferred qualifications
+            </h3>
+            <ul className="list-disc pl-5 space-y-1 text-sm text-[var(--color-ink)]">
+              {prefQuals.map((item, i) => (
+                <li key={i}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </SectionCard>
+  );
+}
+
 function FactRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-3 py-1 border-b border-[var(--color-line)]/50 last:border-0">
       <dt className="text-xs text-[var(--color-muted)]">{label}</dt>
       <dd className="text-xs font-medium text-[var(--color-ink)] text-right">{value}</dd>
+    </div>
+  );
+}
+
+function UntrackedReviewBox({
+  saving,
+  onSaveReview,
+}: {
+  saving: boolean;
+  onSaveReview: (stars: number | null, reason: string) => void;
+}) {
+  const [stars, setStars] = useState<number | null>(null);
+  const [reason, setReason] = useState("");
+
+  return (
+    <div className="pt-3 border-t border-[var(--color-line)]/70">
+      <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)] mb-1">
+        Rate & review (feeds LLM matching)
+      </label>
+      <StarRating value={stars} onChange={setStars} />
+      <textarea
+        rows={2}
+        className="w-full mt-2 bg-[var(--color-paper)] border border-[var(--color-line)] rounded-lg px-3 py-1.5 text-xs"
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="e.g. Required R&D experience I don't have, or US-only location"
+      />
+      <Button
+        variant="secondary"
+        size="sm"
+        className="w-full mt-2"
+        disabled={saving || (stars === null && !reason.trim())}
+        onClick={() => onSaveReview(stars, reason.trim())}
+      >
+        {saving ? "Saving…" : "Save review"}
+      </Button>
     </div>
   );
 }

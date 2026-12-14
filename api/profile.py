@@ -102,6 +102,7 @@ class ScoringPreferences(BaseModel):
     internship_months: int = Field(default=0, ge=0)
     priority_skills: list[str] = Field(default_factory=list)
     preferred_families: list[str] = Field(default_factory=list)
+    preferred_companies: list[str] = Field(default_factory=list)
 
 
 # ── Root model ────────────────────────────────────────────────────────────────

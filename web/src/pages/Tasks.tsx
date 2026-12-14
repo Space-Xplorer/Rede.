@@ -1,31 +1,33 @@
 /**
- * Tasks — 3-column Drag-and-Drop Kanban (dnd-kit + Framer Motion).
- * Outer wrapper handles @dnd-kit transforms; inner surface handles hover/tap motion.
+ * Tasks — 3-column Drag-and-Drop Kanban using shared bouncy Kanban primitives.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { motion } from "framer-motion";
 import {
   DndContext,
   DragOverlay,
   PointerSensor,
   useSensor,
   useSensors,
-  useDroppable,
   closestCenter,
   type DragStartEvent,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import {
-  SortableContext,
-  verticalListSortingStrategy,
-  useSortable,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Trash2 } from "lucide-react";
 import { tasksApi, type Task, type TaskCreate } from "@/lib/api";
-import { Button, Card, PageHeader, Pill, SelectMenu } from "@/components/ui";
+import {
+  Button,
+  Card,
+  DragOverlayCard,
+  EmptyState,
+  KANBAN_DROP_ANIMATION,
+  KanbanColumn,
+  PageHeader,
+  Pill,
+  SelectMenu,
+  SortableKanbanCard,
+} from "@/components/ui";
 
 const COLUMNS = [
   { key: "todo", label: "To do" },
@@ -39,11 +41,19 @@ export default function TasksPage() {
   const qc = useQueryClient();
   const [catFilter, setCatFilter] = useState<string>("All");
   const [newTitle, setNewTitle] = useState("");
-  const [newCategory, setNewCategory] = useState<(typeof CATEGORIES)[number]>("Applications");
+  const [newCategory, setNewCategory] =
+    useState<(typeof CATEGORIES)[number]>("Applications");
   const [newToday, setNewToday] = useState(true);
   const [newScheduledFor, setNewScheduledFor] = useState("");
   const [addError, setAddError] = useState("");
   const [activeId, setActiveId] = useState<number | null>(null);
+  const [lastDroppedId, setLastDroppedId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (lastDroppedId === null) return;
+    const t = setTimeout(() => setLastDroppedId(null), 450);
+    return () => clearTimeout(t);
+  }, [lastDroppedId]);
 
   const { data: tasks = [] } = useQuery({
     queryKey: ["tasks"],
@@ -65,7 +75,20 @@ export default function TasksPage() {
   const moveTask = useMutation({
     mutationFn: ({ id, column }: { id: number; column: string }) =>
       tasksApi.update(id, { column }),
-    onSuccess: () => {
+    onMutate: async ({ id, column }) => {
+      await qc.cancelQueries({ queryKey: ["tasks"] });
+      const previous = qc.getQueryData<Task[]>(["tasks"]);
+      qc.setQueryData<Task[]>(["tasks"], (old = []) =>
+        old.map((t) => (t.id === id ? { ...t, column } : t))
+      );
+      return { previous };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.previous) {
+        qc.setQueryData(["tasks"], ctx.previous);
+      }
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["tasks"] });
       qc.invalidateQueries({ queryKey: ["tasks", "today"] });
     },
@@ -74,7 +97,20 @@ export default function TasksPage() {
   const toggleToday = useMutation({
     mutationFn: ({ id, today }: { id: number; today: boolean }) =>
       tasksApi.update(id, { today }),
-    onSuccess: () => {
+    onMutate: async ({ id, today }) => {
+      await qc.cancelQueries({ queryKey: ["tasks"] });
+      const previous = qc.getQueryData<Task[]>(["tasks"]);
+      qc.setQueryData<Task[]>(["tasks"], (old = []) =>
+        old.map((t) => (t.id === id ? { ...t, today } : t))
+      );
+      return { previous };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.previous) {
+        qc.setQueryData(["tasks"], ctx.previous);
+      }
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["tasks"] });
       qc.invalidateQueries({ queryKey: ["tasks", "today"] });
     },
@@ -82,7 +118,20 @@ export default function TasksPage() {
 
   const deleteTask = useMutation({
     mutationFn: (id: number) => tasksApi.delete(id),
-    onSuccess: () => {
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: ["tasks"] });
+      const previous = qc.getQueryData<Task[]>(["tasks"]);
+      qc.setQueryData<Task[]>(["tasks"], (old = []) =>
+        old.filter((t) => t.id !== id)
+      );
+      return { previous };
+    },
+    onError: (_err, _id, ctx) => {
+      if (ctx?.previous) {
+        qc.setQueryData(["tasks"], ctx.previous);
+      }
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["tasks"] });
       qc.invalidateQueries({ queryKey: ["tasks", "today"] });
     },
@@ -113,6 +162,7 @@ export default function TasksPage() {
     const targetColumn = COLUMNS.find((c) => c.key === overId);
 
     if (targetColumn) {
+      setLastDroppedId(taskId);
       const task = tasks.find((t) => t.id === taskId);
       if (task && task.column !== targetColumn.key) {
         moveTask.mutate({ id: taskId, column: targetColumn.key });
@@ -122,8 +172,11 @@ export default function TasksPage() {
 
     const overTask = tasks.find((t) => t.id === Number(overId));
     const task = tasks.find((t) => t.id === taskId);
-    if (overTask && task && task.column !== overTask.column) {
-      moveTask.mutate({ id: taskId, column: overTask.column });
+    if (overTask && task) {
+      setLastDroppedId(taskId);
+      if (task.column !== overTask.column) {
+        moveTask.mutate({ id: taskId, column: overTask.column });
+      }
     }
   }
 
@@ -223,29 +276,58 @@ export default function TasksPage() {
         onDragEnd={handleDragEnd}
       >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-          {COLUMNS.map(({ key, label }) => (
-            <KanbanColumn
-              key={key}
-              columnKey={key}
-              label={label}
-              tasks={visibleTasks.filter((t) => t.column === key)}
-              isDraggingAny={activeId !== null}
-              onToggleToday={(id, today) => toggleToday.mutate({ id, today })}
-              onDelete={(id) => deleteTask.mutate(id)}
-            />
-          ))}
+          {COLUMNS.map(({ key, label }) => {
+            const colTasks = visibleTasks.filter((t) => t.column === key);
+            return (
+              <KanbanColumn
+                key={key}
+                columnKey={key}
+                label={label}
+                count={colTasks.length}
+                itemIds={colTasks.map((t) => t.id)}
+                isDraggingAny={activeId !== null}
+              >
+                {colTasks.length === 0 ? (
+                  <EmptyState title="Empty" />
+                ) : (
+                  colTasks.map((task) => (
+                    <SortableKanbanCard
+                      key={task.id}
+                      id={task.id}
+                      justDropped={lastDroppedId === task.id}
+                    >
+                      {({ attributes, listeners }) => (
+                        <div
+                          {...attributes}
+                          {...listeners}
+                          className="rounded-lg bg-[var(--color-paper)] border border-[var(--color-line)] p-3.5 shadow-[0_1px_2px_rgba(15,42,68,0.03)] hover:border-[var(--color-green)]/40 hover:shadow-[0_4px_12px_rgba(15,42,68,0.07)] cursor-grab active:cursor-grabbing group transition-shadow"
+                        >
+                          <TaskCardBody
+                            task={task}
+                            onToggleToday={(id, today) => toggleToday.mutate({ id, today })}
+                            onDelete={(id) => deleteTask.mutate(id)}
+                          />
+                        </div>
+                      )}
+                    </SortableKanbanCard>
+                  ))
+                )}
+              </KanbanColumn>
+            );
+          })}
         </div>
 
-        <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.22,1,0.36,1)" }}>
+        <DragOverlay dropAnimation={KANBAN_DROP_ANIMATION}>
           {activeTask && (
-            <div className="rounded-lg bg-[var(--color-paper)] border-2 border-[var(--color-green)] p-3.5 shadow-xl scale-[1.02] rotate-1">
-              <p className="text-sm font-medium text-[var(--color-ink)]">
-                {activeTask.title}
-              </p>
-              <p className="text-xs text-[var(--color-muted)] mt-1">
-                {activeTask.category}
-              </p>
-            </div>
+            <DragOverlayCard>
+              <div className="rounded-lg bg-[var(--color-paper)] border-2 border-[var(--color-green)] p-3.5 shadow-[0_16px_36px_rgba(15,42,68,0.18)]">
+                <TaskCardBody
+                  task={activeTask}
+                  onToggleToday={() => {}}
+                  onDelete={() => {}}
+                />
+              </div>
+            </DragOverlayCard>
           )}
         </DragOverlay>
       </DndContext>
@@ -253,58 +335,7 @@ export default function TasksPage() {
   );
 }
 
-function KanbanColumn({
-  columnKey,
-  label,
-  tasks,
-  isDraggingAny,
-  onToggleToday,
-  onDelete,
-}: {
-  columnKey: string;
-  label: string;
-  tasks: Task[];
-  isDraggingAny: boolean;
-  onToggleToday: (id: number, today: boolean) => void;
-  onDelete: (id: number) => void;
-}) {
-  const { setNodeRef, isOver } = useDroppable({ id: columnKey });
-
-  return (
-    <section
-      ref={setNodeRef}
-      className={`rounded-xl bg-[var(--color-paper)]/85 border p-4 min-h-64 transition-colors ${
-        isOver
-          ? "border-[var(--color-green)] bg-[var(--color-green-soft)]/30"
-          : isDraggingAny
-          ? "border-[var(--color-line)] border-dashed"
-          : "border-[var(--color-line)]"
-      }`}
-    >
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-semibold text-[var(--color-ink)]">{label}</h2>
-        <span className="font-mono text-xs text-[var(--color-muted)] tabular-nums">
-          {tasks.length}
-        </span>
-      </div>
-
-      <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-        <ul className="space-y-2.5">
-          {tasks.map((task) => (
-            <SortableTaskCard
-              key={task.id}
-              task={task}
-              onToggleToday={onToggleToday}
-              onDelete={onDelete}
-            />
-          ))}
-        </ul>
-      </SortableContext>
-    </section>
-  );
-}
-
-function SortableTaskCard({
+function TaskCardBody({
   task,
   onToggleToday,
   onDelete,
@@ -313,102 +344,73 @@ function SortableTaskCard({
   onToggleToday: (id: number, today: boolean) => void;
   onDelete: (id: number) => void;
 }) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: task.id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.35 : 1,
-  };
-
   return (
-    <li ref={setNodeRef} style={style}>
-      <motion.div
-        whileHover={{ y: -1 }}
-        transition={{ duration: 0.14 }}
-        className="rounded-lg bg-[var(--color-paper)] border border-[var(--color-line)] p-3.5 shadow-[0_1px_2px_rgba(15,42,68,0.03)] group"
-      >
-        <div className="flex items-start gap-2">
-          <button
-            type="button"
-            aria-label="Drag task"
-            {...attributes}
-            {...listeners}
-            className="mt-0.5 text-[var(--color-muted)]/60 hover:text-[var(--color-ink)] cursor-grab active:cursor-grabbing shrink-0"
-          >
-            <GripVertical className="w-4 h-4" />
-          </button>
+    <>
+      <div className="flex items-start gap-2">
+        <GripVertical className="mt-0.5 w-4 h-4 text-[var(--color-muted)]/40 group-hover:text-[var(--color-muted)] shrink-0 transition-colors" />
 
-          <p
-            className={`text-sm font-medium flex-1 leading-snug ${
-              task.column === "done"
-                ? "line-through text-[var(--color-muted)]"
-                : "text-[var(--color-ink)]"
-            }`}
-          >
-            {task.title}
-          </p>
+        <p
+          className={`text-sm font-medium flex-1 leading-snug ${
+            task.column === "done"
+              ? "line-through text-[var(--color-muted)]"
+              : "text-[var(--color-ink)]"
+          }`}
+        >
+          {task.title}
+        </p>
 
-          <button
-            type="button"
-            aria-label={`Delete task ${task.title}`}
-            onClick={() => onDelete(task.id)}
-            className="opacity-0 group-hover:opacity-100 text-[var(--color-muted)] hover:text-[var(--color-red)] transition-opacity cursor-pointer shrink-0"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          aria-label={`Delete task ${task.title}`}
+          onClick={() => onDelete(task.id)}
+          className="opacity-0 group-hover:opacity-100 text-[var(--color-muted)] hover:text-[var(--color-red)] transition-opacity cursor-pointer shrink-0"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
 
-        <div className="mt-2.5 flex items-center gap-1.5 flex-wrap pl-6">
-          <Pill tone="neutral" mono>
-            {task.category}
+      <div className="mt-2.5 flex items-center gap-1.5 flex-wrap pl-6">
+        <Pill tone="neutral" mono>
+          {task.category}
+        </Pill>
+
+        <button
+          type="button"
+          onClick={() => onToggleToday(task.id, !task.today)}
+          className="cursor-pointer"
+          title="Toggle Today flag"
+        >
+          <Pill tone={task.today ? "accent" : "neutral"} mono>
+            {task.today ? "Today" : "Pin Today"}
           </Pill>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => onToggleToday(task.id, !task.today)}
-            className="cursor-pointer"
-            title="Toggle Today flag"
-          >
-            <Pill tone={task.today ? "accent" : "neutral"} mono>
-              {task.today ? "Today" : "Pin Today"}
+        {task.scheduled_for && (
+          <Pill tone="neutral" mono>
+            {task.scheduled_for}
+          </Pill>
+        )}
+
+        {task.completed_at && (
+          <Pill tone="leaf" mono>
+            Done {task.completed_at.slice(0, 10)}
+          </Pill>
+        )}
+
+        {task.job_id && (
+          <Link to={`/opportunities/${task.job_id}`} className="no-underline">
+            <Pill tone="accent" mono>
+              Job #{task.job_id}
             </Pill>
-          </button>
+          </Link>
+        )}
 
-          {task.scheduled_for && (
-            <Pill tone="neutral" mono>
-              {task.scheduled_for}
-            </Pill>
-          )}
-
-          {task.completed_at && (
-            <Pill tone="leaf" mono>
-              Done {task.completed_at.slice(0, 10)}
-            </Pill>
-          )}
-
-          {task.job_id && (
-            <Link to={`/opportunities/${task.job_id}`} className="no-underline">
-              <Pill tone="accent" mono>
-                Job #{task.job_id}
-              </Pill>
-            </Link>
-          )}
-
-          {task.goal_id && (
-            <Pill tone="amber" mono>
-              Goal: {task.goal_id}
-            </Pill>
-          )}
-        </div>
-      </motion.div>
-    </li>
+        {task.goal_id && (
+          <Pill tone="amber" mono>
+            Goal: {task.goal_id}
+          </Pill>
+        )}
+      </div>
+    </>
   );
 }

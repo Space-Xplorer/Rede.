@@ -1,0 +1,62 @@
+# Job sources watchlist for Rede. (no API keys required for ATS/Remotive feeds).
+# Add or remove company board tokens from their career page URLs:
+#   Greenhouse: boards.greenhouse.io/<token>
+#   Lever:      jobs.lever.co/<token>
+#   Ashby:      jobs.ashbyhq.com/<token>
+
+# Caps to keep each refresh focused and fast
+max_jobs_per_board: 15
+max_total_per_refresh: 60
+
+# Optional title keyword filter (empty list = keep all roles from the board).
+title_keywords:
+  - software
+  - engineer
+  - developer
+  - intern
+  - ai
+  - ml
+  - machine learning
+  - data
+  - backend
+  - frontend
+  - full stack
+  - python
+
+greenhouse:
+  - token: "razorpay"
+    name: "Razorpay"
+    preferred: true
+  - token: "groww"
+    name: "Groww"
+    preferred: true
+  - token: "postman"
+    name: "Postman"
+    preferred: true
+  - token: "anthropic"
+    name: "Anthropic"
+    preferred: false
+  - token: "openai"
+    name: "OpenAI"
+    preferred: false
+
+lever:
+  - token: "netflix"
+    name: "Netflix"
+    preferred: false
+  - token: "plaid"
+    name: "Plaid"
+    preferred: false
+
+ashby:
+  - token: "perplexity"
+    name: "Perplexity"
+    preferred: false
+  - token: "linear"
+    name: "Linear"
+    preferred: false
+
+remotive:
+  enabled: true
+  category: "software-dev"
+  limit: 15

@@ -6,8 +6,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check } from "lucide-react";
-import { tasksApi, applicationsApi, jobsApi } from "@/lib/api";
+import { Check, Sparkles } from "lucide-react";
+import { agentApi, tasksApi, applicationsApi, jobsApi, type Task } from "@/lib/api";
 import {
   Button,
   EmptyState,
@@ -70,7 +70,25 @@ export default function TodayPage() {
   const moveTask = useMutation({
     mutationFn: ({ id, column }: { id: number; column: string }) =>
       tasksApi.update(id, { column }),
-    onSuccess: () => {
+    onMutate: async ({ id, column }) => {
+      await qc.cancelQueries({ queryKey: ["tasks"] });
+      const prevAll = qc.getQueryData<Task[]>(["tasks"]);
+      const prevToday = qc.getQueryData<Task[]>(["tasks", "today"]);
+      qc.setQueryData<Task[]>(["tasks"], (old = []) =>
+        old.map((t) => (t.id === id ? { ...t, column } : t))
+      );
+      qc.setQueryData<Task[]>(["tasks", "today"], (old = []) =>
+        column === "done"
+          ? old.filter((t) => t.id !== id)
+          : old.map((t) => (t.id === id ? { ...t, column } : t))
+      );
+      return { prevAll, prevToday };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prevAll) qc.setQueryData(["tasks"], ctx.prevAll);
+      if (ctx?.prevToday) qc.setQueryData(["tasks", "today"], ctx.prevToday);
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["tasks"] });
       qc.invalidateQueries({ queryKey: ["tasks", "today"] });
     },
@@ -78,10 +96,35 @@ export default function TodayPage() {
 
   const rescheduleToday = useMutation({
     mutationFn: (id: number) => tasksApi.update(id, { scheduled_for: today }),
-    onSuccess: () => {
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: ["tasks"] });
+      const prevAll = qc.getQueryData<Task[]>(["tasks"]);
+      const prevToday = qc.getQueryData<Task[]>(["tasks", "today"]);
+      qc.setQueryData<Task[]>(["tasks"], (old = []) =>
+        old.map((t) => (t.id === id ? { ...t, scheduled_for: today } : t))
+      );
+      const moved = prevAll?.find((t) => t.id === id);
+      if (moved) {
+        qc.setQueryData<Task[]>(["tasks", "today"], (old = []) =>
+          old.some((t) => t.id === id)
+            ? old.map((t) => (t.id === id ? { ...t, scheduled_for: today } : t))
+            : [...old, { ...moved, scheduled_for: today }]
+        );
+      }
+      return { prevAll, prevToday };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prevAll) qc.setQueryData(["tasks"], ctx.prevAll);
+      if (ctx?.prevToday) qc.setQueryData(["tasks", "today"], ctx.prevToday);
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["tasks"] });
       qc.invalidateQueries({ queryKey: ["tasks", "today"] });
     },
+  });
+
+  const planDay = useMutation({
+    mutationFn: () => agentApi.planDay(),
   });
 
   const topJobs = [...jobs]
@@ -101,7 +144,29 @@ export default function TodayPage() {
         eyebrow={formattedDateHeading()}
         title="Good morning."
         subtitle={`Calm focus for ${today}: ${todayTasks.length} scheduled task${todayTasks.length === 1 ? "" : "s"}, ${followUps.length} follow-up${followUps.length === 1 ? "" : "s"}, ${topJobs.length} top match${topJobs.length === 1 ? "" : "es"}.`}
+        actions={
+          <Button
+            variant="secondary"
+            disabled={planDay.isPending}
+            onClick={() => planDay.mutate()}
+          >
+            <Sparkles className="w-4 h-4" />
+            {planDay.isPending ? "Planning…" : "Plan my day"}
+          </Button>
+        }
       />
+
+      {planDay.data && (
+        <SectionCard
+          eyebrow={planDay.data.used_llm ? "Day Planner · Groq" : "Day Planner · Local"}
+          title="Suggested plan"
+          className="mb-5"
+        >
+          <p className="text-sm text-[var(--color-ink)] whitespace-pre-wrap leading-relaxed">
+            {planDay.data.plan}
+          </p>
+        </SectionCard>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.65fr_1fr] gap-5 items-start">
         {/* Main Column */}
