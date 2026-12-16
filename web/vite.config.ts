@@ -27,6 +27,15 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "react-vendor": ["react", "react-dom", "react-router-dom"],
+          "motion-dnd": ["framer-motion", "@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities"],
+          "query-http": ["@tanstack/react-query", "axios"],
+        },
+      },
+    },
   },
   test: {
     environment: "jsdom",

@@ -18,7 +18,7 @@ TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
 
 @pytest_asyncio.fixture
-async def client() -> AsyncGenerator[AsyncClient, None]:
+async def client() -> AsyncGenerator[AsyncClient]:
     """
     Per-test client backed by a fresh in-memory DB.
     Every test starts with empty tables — no shared state.
@@ -31,7 +31,7 @@ async def client() -> AsyncGenerator[AsyncClient, None]:
 
     app = create_app()
 
-    async def override_get_db() -> AsyncGenerator[AsyncSession, None]:
+    async def override_get_db() -> AsyncGenerator[AsyncSession]:
         async with session_factory() as session:
             try:
                 yield session

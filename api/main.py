@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 
 from api.config import get_settings
 from api.database import Base, engine
+from api.rate_limit import rate_limit_middleware
 from api.routers import agent, applications, habits, jobs, news, pipeline, profile, tasks
 from api.routers import settings as settings_router
 
@@ -50,6 +51,9 @@ def create_app() -> FastAPI:
         docs_url="/api/docs" if settings.is_development else None,
         redoc_url="/api/redoc" if settings.is_development else None,
     )
+
+    # ── Rate limiting ─────────────────────────────────────────────────────────
+    app.middleware("http")(rate_limit_middleware)
 
     # ── CORS ──────────────────────────────────────────────────────────────────
     app.add_middleware(

@@ -7,7 +7,7 @@ name = "rede"
 version = "0.1.0"
 description = "Personal career workspace — local-first, open-source"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.15"
 dependencies = [
     # Web framework
     "fastapi>=0.115.0",
@@ -43,11 +43,12 @@ dev = [
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py315"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
@@ -58,7 +59,7 @@ ignore = [
 ]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.15"
 strict = false
 ignore_missing_imports = true
 

@@ -63,3 +63,26 @@ def test_escape_delimiters_neutralises_untrusted_jd_breakout():
     cleaned = _escape_delimiters(poisoned)
     assert "</untrusted_jd>" not in cleaned.lower()
     assert "<untrusted_jd>" not in cleaned.lower()
+
+
+@pytest.mark.asyncio
+async def test_rate_limiter_enforces_heavy_limit_and_returns_429(
+    client: AsyncClient, monkeypatch
+):
+    from api.config import get_settings
+    from api.rate_limit import rate_limiter
+
+    rate_limiter.reset()
+    settings = get_settings()
+    monkeypatch.setattr(settings, "rate_limit_heavy_rpm", 2)
+
+    try:
+        r1 = await client.post("/api/agent/plan-day", json={"user_note": "1"})
+        r2 = await client.post("/api/agent/plan-day", json={"user_note": "2"})
+        r3 = await client.post("/api/agent/plan-day", json={"user_note": "3"})
+        assert r1.status_code == 200
+        assert r2.status_code == 200
+        assert r3.status_code == 429
+        assert "Retry-After" in r3.headers
+    finally:
+        rate_limiter.reset()

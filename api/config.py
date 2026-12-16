@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     # MCP
     mcp_enabled: bool = True
 
+    # Rate limiting (generous defaults for testing; tighten via .env if needed)
+    rate_limit_enabled: bool = True
+    rate_limit_window_seconds: int = 60
+    rate_limit_general_rpm: int = 240
+    rate_limit_heavy_rpm: int = 30
+
     # Collectors — Adzuna
     adzuna_app_id: str = ""
     adzuna_app_key: str = ""

@@ -29,9 +29,9 @@ Unlike SaaS career trackers (such as Huntr or Teal), **Rede.** is open-source, s
 
 The repository contains two complementary parts:
 
-1. **The Real Application (`api/` + `web/`) — Milestone 1 Ready**
-   * **Working end-to-end backend & UI** for **Today**, **Opportunities** (paste JD + source URL), **Job Detail**, **Applications** (5-stage pipeline), and **Tasks** (Kanban + `Today` flag + job links).
-   * Remaining modules (**Habits**, **Skills**, **News**, **Calendar**, **Profile**, **Settings**) currently render placeholder routes while their slices are built.
+1. **The Real Application (`api/` + `web/`) — All 11 Screens Active**
+   * **Zero-key Discovery & Matching:** LangGraph pipeline (`pipeline/`) fetches concurrently from public ATS boards (**Greenhouse**, **Lever**, **Ashby**) and **Remotive** via `sources.yaml`, scores deterministically across 5 dimensions (experience/R&D, skill evidence, career direction, eligibility & location/travel, recency), and uses batched **Groq** (`openai/gpt-oss-120b` → `openai/gpt-oss-20b` → `qwen/qwen3.8-27b`) explanations cached by JD SHA-256.
+   * **Full 11-Screen Workspace:** **Today** (with bounded LangGraph **Plan my day** assistant), **Opportunities** (grouped by company & individual views, recency pills, paste JD), **Job Detail** (structured JD breakdown, gaps, review/rating calibration), **Applications** (5-stage DnD pipeline), **Tasks** (DnD Kanban), **Habits** (7-day grid), **Skills**, **News** (10 curated DEV Community / Substack / arXiv CS picks), **Calendar**, **Profile** (`profile.yaml` editor), and **Settings** (`sources.yaml` editor, JSON export, cleanup).
 2. **The Breadth-First Prototype (`prototype/`) — Complete Visual Reference**
    * A zero-dependency HTML/CSS/JS prototype covering all **11 screens** with synthetic sample data (fictional student *Anika Sharma*, 8 sample jobs) stored in `localStorage`. Kept as a visual and UX reference.
 
@@ -42,7 +42,8 @@ The repository contains two complementary parts:
 | Layer | Choice | Notes |
 | --- | --- | --- |
 | **Backend** | FastAPI + SQLAlchemy 2 (async) | Service-layer architecture (`routers → services → models`) |
-| **Database** | SQLite (`aiosqlite`) + Alembic | Single file `data/rede.db`; swap `DATABASE_URL` for PostgreSQL |
+| **Database** | SQLite (`aiosqlite`, WAL) + Alembic | Single file `data/rede.db`; swap `DATABASE_URL` for PostgreSQL |
+| **Pipeline & AI** | LangGraph + Groq (`gpt-oss-120b` / `20b` / `qwen3.8-27b`) | Deterministic scorer + batched, SHA-256 cached explanations & bounded Day Planner |
 | **Agent Interface** | `fastapi-mcp` (`mcp < 2.0`) | Auto-exposes FastAPI endpoints at `/mcp` |
 | **Frontend** | React 19 + Vite + TypeScript | Strict TS, `@tanstack/react-query`, `react-router-dom` v7 |
 | **Styling & Motion** | Tailwind CSS v4 + Framer Motion | Warm paper-and-ink palette matching `prototype/` |
@@ -53,7 +54,7 @@ The repository contains two complementary parts:
 ## Quick Start (Local Development)
 
 ### Prerequisites
-* **Python 3.11+** (tested on 3.13)
+* **Python 3.15+** (on Windows, install via the [Python Install Manager](https://docs.python.org/3.15/using/windows.html))
 * **Node.js 20+** and **npm**
 
 ### 1. Clone & configure environment
@@ -66,13 +67,14 @@ Edit `.env` and set a random `APP_SECRET_KEY`.
 
 ### 2. Set up the backend & database
 ```bash
-python -m venv .venv
+uv venv .venv --python 3.15
 # Windows (PowerShell):
 .\.venv\Scripts\Activate.ps1
 # macOS / Linux:
 # source .venv/bin/activate
 
-pip install -e ".[dev]"
+uv pip install -e ".[dev]"
+cp profile.example.yaml profile.yaml
 alembic upgrade head
 uvicorn api.main:app --reload
 ```
@@ -89,9 +91,10 @@ Open `http://localhost:5173`. Vite proxies `/api` and `/mcp` to `:8000` automati
 
 ### 4. Run checks & tests
 ```bash
-# Backend tests & typecheck
+# Backend tests, lint & typecheck
 pytest -v
-mypy api collectors
+ruff check api collectors scorer llm pipeline agent tests
+mypy api collectors scorer llm pipeline agent
 
 # Frontend build & lint
 npm --prefix web run build
@@ -108,12 +111,19 @@ Open [prototype/index.html](prototype/index.html) directly in your browser (or s
 ```text
 .
 ├── api/                     # FastAPI backend (config, database, models, schemas, services, routers)
-├── collectors/              # Pluggable job-source collectors (BaseCollector interface)
+├── agent/                   # Bounded on-demand LangGraph Day-Planning assistant
+├── collectors/              # Zero-key ATS (Greenhouse, Lever, Ashby), Remotive, News & optional Adzuna
+├── llm/                     # Batched Groq explainer + structured JD analysis (SHA-256 cached)
+├── pipeline/                # LangGraph discovery, dedup/pruning, scoring & persistence graph
+├── scorer/                  # Deterministic BaseScorer (experience, skills, direction, location, recency)
 ├── migrations/              # Alembic async migrations
-├── tests/                   # Pytest async API tests (jobs, applications, tasks)
+├── tests/                   # Pytest async API, pipeline, scorer, security & collector tests
 ├── web/                     # React 19 + Vite + TypeScript + Tailwind v4 frontend
 ├── prototype/               # 11-screen static HTML/CSS/JS visual reference
-├── documentation/           # SRS v0.1 baseline and planning notes
+├── documentation/           # SRS baseline and planning notes
+├── profile.example.yaml     # Profile & resume schema template (copy to profile.yaml)
+├── scorer_config.yaml       # Configurable scorer weights & penalties
+├── sources.yaml             # ATS board watchlist & per-company/refresh caps
 ├── .env.example             # Environment variable template
 ├── alembic.ini              # Alembic configuration
 └── pyproject.toml           # Python dependencies and tool config
@@ -125,11 +135,12 @@ Open [prototype/index.html](prototype/index.html) directly in your browser (or s
 
 * [x] Breadth-first 11-screen interactive prototype (`prototype/`)
 * [x] FastAPI + React + Alembic + MCP application skeleton & initial migration
-* [ ] Milestone 1 live smoke test (paste JD → track application → linked Today task)
-* [ ] Profile / Resume management + JSON export
-* [ ] Explainable base scorer & per-job skill-gap breakdown
-* [ ] First live job collector (e.g., Adzuna India index via `BaseCollector`)
-* [ ] Habits, Skills, News, and Calendar sync
+* [x] Editable Profile (`profile.yaml` + UI) & JSON backup export
+* [x] Explainable deterministic base scorer (5 dimensions + skill gaps + recency)
+* [x] Zero-key live job collectors (Greenhouse, Lever, Ashby, Remotive) + LangGraph pipeline
+* [x] Batched Groq LLM explanations + bounded Day-Planning assistant
+* [x] Habits, Skills, News (10 curated CS/Science picks), Calendar, and Settings
+* [ ] Optional: Google Calendar sync & personalisation/RL ranking layer
 
 ---
 

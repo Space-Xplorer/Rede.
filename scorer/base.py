@@ -155,19 +155,32 @@ def _extract_required_years(text: str) -> int | None:
     return max(int(m) for m in matches)
 
 
+@lru_cache(maxsize=16)
+def _compiled_skill_pattern(profile_skill_names: tuple[str, ...]) -> tuple[re.Pattern[str], dict[str, str]]:
+    """Compile a single regex matching all profile + known skills in one pass."""
+    canonical: dict[str, str] = {}
+    for name in list(profile_skill_names) + list(_KNOWN_SKILLS):
+        key = name.lower()
+        if key not in canonical:
+            canonical[key] = name
+    # Sort longest-first so multi-word/longer tokens (e.g. c++, node.js) match before prefixes
+    alts = sorted(canonical.keys(), key=len, reverse=True)
+    pattern = re.compile(
+        r"(?<![a-z0-9])(" + "|".join(re.escape(k) for k in alts) + r")(?![a-z0-9])"
+    )
+    return pattern, canonical
+
+
 def _extract_skills(text: str, profile: ProfileConfig) -> list[str]:
     text_l = f" {text.lower()} "
+    pattern, canonical = _compiled_skill_pattern(tuple(s.name for s in profile.skills))
     candidates: list[str] = []
     seen: set[str] = set()
-
-    for name in [s.name for s in profile.skills] + list(_KNOWN_SKILLS):
-        key = name.lower()
-        if key in seen:
-            continue
-        pattern = r"(?<![a-z0-9])" + re.escape(key) + r"(?![a-z0-9])"
-        if re.search(pattern, text_l):
+    for m in pattern.finditer(text_l):
+        key = m.group(1)
+        if key not in seen:
             seen.add(key)
-            candidates.append(name)
+            candidates.append(canonical[key])
     return candidates
 
 

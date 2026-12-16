@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.config import get_settings
-from api.sources import load_sources
+from api.sources import SourcesConfig, load_sources
 from collectors.adzuna import AdzunaCollector
 from collectors.ats import AshbyCollector, GreenhouseCollector, LeverCollector
 from collectors.base import BaseCollector
@@ -17,12 +17,16 @@ from pipeline.graph import build_pipeline_graph
 from scorer.base import BaseScorer
 
 
-def build_default_collectors(sources_path: Path | None = None) -> list[BaseCollector]:
+def build_default_collectors(
+    sources_path: Path | None = None,
+    *,
+    sources: SourcesConfig | None = None,
+) -> list[BaseCollector]:
     """
     Build active collectors from sources.yaml (zero-key ATS & Remotive feeds)
     plus Adzuna only when ADZUNA_APP_ID and ADZUNA_APP_KEY are configured.
     """
-    sources = load_sources(sources_path)
+    sources = sources or load_sources(sources_path)
     collectors: list[BaseCollector] = []
 
     if sources.greenhouse:
@@ -87,8 +91,9 @@ async def run_pipeline(
 ) -> dict[str, Any]:
     """Execute the LangGraph pipeline and return summary counters."""
     graph = build_pipeline_graph()
+    sources = load_sources(sources_path)
     active_collectors = (
-        collectors if collectors is not None else build_default_collectors(sources_path)
+        collectors if collectors is not None else build_default_collectors(sources=sources)
     )
 
     result = await graph.ainvoke(
@@ -98,6 +103,7 @@ async def run_pipeline(
             "scorer": scorer or BaseScorer(),
             "explainer": explainer or JobExplainer(),
             "profile_path": profile_path,
+            "sources": sources,
             "errors": [],
         }
     )

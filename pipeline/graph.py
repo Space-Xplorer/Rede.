@@ -23,7 +23,7 @@ from api.models.job import Job
 from api.profile import ProfileConfig, ProfileValidationError, load_profile
 from api.schemas.job import JobCreate
 from api.services.jobs import delete_untracked_fetched_jobs
-from api.sources import load_sources
+from api.sources import SourcesConfig, load_sources
 from collectors.base import BaseCollector
 from collectors.normalise import sort_job_candidates
 from llm.explainer import ExplainItem, JobExplainer, LLMJobAnalysis
@@ -45,6 +45,7 @@ class PipelineState(TypedDict, total=False):
     scorer: BaseScorer
     explainer: JobExplainer
     profile_path: Any
+    sources: SourcesConfig
 
     # Intermediate state
     profile: ProfileConfig | None
@@ -101,7 +102,7 @@ async def collect_node(state: PipelineState) -> dict[str, Any]:
 async def dedup_node(state: PipelineState) -> dict[str, Any]:
     db: AsyncSession = state["db"]
     raw_jobs = state.get("raw_jobs") or []
-    sources = load_sources()
+    sources = state.get("sources") or load_sources()
     max_per_company = sources.max_jobs_per_board
 
     # Opportunities are temporary discovery storage unless saved/applied, pasted, or linked to a task.

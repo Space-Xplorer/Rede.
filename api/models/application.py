@@ -51,4 +51,4 @@ class Application(Base):
     )
 
     # Relationship (lazy by default; use selectinload in queries for performance)
-    job: Mapped["Job"] = relationship("Job", lazy="select")  # type: ignore[name-defined]  # noqa: F821
+    job: Mapped[Job] = relationship("Job", lazy="select")  # type: ignore[name-defined]  # noqa: F821

@@ -73,4 +73,4 @@ class Task(Base):
         DateTime, server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
-    job: Mapped["Job"] = relationship("Job", lazy="select")  # type: ignore[name-defined]  # noqa: F821
+    job: Mapped[Job] = relationship("Job", lazy="select")  # type: ignore[name-defined]  # noqa: F821
